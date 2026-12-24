@@ -513,13 +513,13 @@ def gas():
     for i in range(14): s.tree(i*126-10, 470+(i % 3)*6, 92+(i*41 % 36), ('#2c5a5e', '#33665a', '#28505c')[i % 3], '#2a2440', ink=3, n=8)
     # shop: tan brick, shingled roof, white fascia with stripes
     s.poly([(250, 360), (340, 246), (1210, 246), (1300, 360)], ['#6b5563', '#4a3a4c'], 6); [s.line([(330-j*14, 262+j*18), (1220+j*14, 262+j*18)], 3, '#392c40') for j in range(6)]
-    s.brick(290, 350, 970, 236, '#a57a5e', 44, 15); s.box(290, 350, 970, 236, None, 0, 6); s.box(280, 346, 990, 62, ['#ffffff', '#dfe2ec'], 3, 6); s.box(283, 384, 984, 11, '#2f6fd6', 0, 0); s.box(283, 396, 984, 8, '#3fae5a', 0, 0)
+    s.brick(290, 350, 970, 236, '#a57a5e', 44, 15); s.box(290, 350, 970, 236, None, 0, 6); s.box(280, 346, 990, 62, ['#ffffff', '#dfe2ec'], 3, 6); s.box(283, 384, 984, 11, '#2f6fd6', 0, 0); s.box(283, 396, 984, 8, '#d8323a', 0, 0)
     for x, w in ((560, 'TRIANGLE'), (1126, 'MART')):                                     # a made-up corner shop with three corners
         s.box(x-122, 336, 244, 62, ['#ff8a2e', '#d8581a'], 10, 6); s.poly([(x-108, 388), (x-84, 346), (x-60, 388)], ['#fff3c4', '#ffd23c'], 5); s.oval(x-84, 374, 5, 5, '#d8581a', 0); s.text(w, x+26, 380, 31 if len(w) > 5 else 40, '#ffffff', w=0, spread=1); s.glow(x, 366, 190, '#ffb070', .4, .5)
     s.box(330, 426, 890, 160, ['#fff6d6', '#ffe0a0', '#e6b06a'], 0, 6)
     for i in range(3): s.box(350+i*92, 446, 80, 124, ['#d8f3ff', '#8cc8ea'], 3, 4); [s.box(357+i*92+k*17, 460+j*36, 12, 26, ('#ff5d5d', '#ffd23c', '#4bbf73', '#5a7bff')[(i+j*2+k) % 4], 3, 2) for j in range(3) for k in range(4)]
     s.box(958, 470, 250, 100, ['#c98d4f', '#8f5a2f'], 2, 4); [s.box(970+k*29, 482+j*44, 22, 32, ('#ffd23c', '#ff8a3d', '#e8323a', '#4bbf73', '#fff')[(k*2+j) % 5], 3, 2) for j in range(2) for k in range(8)]
-    s.box(650, 436, 250, 150, '#4a3a4c', 0, 5); s.box(662, 446, 110, 140, ['#fff9e2', '#ffd58a'], 0, 0); s.box(780, 446, 110, 140, ['#fff9e2', '#ffd58a'], 0, 0); s.line([(764, 500), (764, 540)], 6, '#8d95ad'); s.line([(788, 500), (788, 540)], 6, '#8d95ad'); s.box(684, 460, 66, 26, '#3fae5a', 4, 3); s.text('24 HRS', 717, 479, 16, '#fff', w=0)
+    s.box(650, 436, 250, 150, '#4a3a4c', 0, 5); s.box(662, 446, 110, 140, ['#fff9e2', '#ffd58a'], 0, 0); s.box(780, 446, 110, 140, ['#fff9e2', '#ffd58a'], 0, 0); s.line([(764, 500), (764, 540)], 6, '#8d95ad'); s.line([(788, 500), (788, 540)], 6, '#8d95ad'); s.box(684, 460, 66, 26, '#d8323a', 4, 3); s.text('24 HRS', 717, 479, 16, '#fff', w=0)
     for x in (320, 510, 930, 1236): s.glow(x, 430, 200, '#ffe9b0', .5)
     # joined onto the shop: a made-up coffee and donut drive-through
     s.c.save(); s.c.translate(78, 0)
@@ -560,10 +560,10 @@ def gas():
 
     s = cutout(52)
     y = Y(4.6)                                                                          # the canopy: a huge high floor
-    for d in (-1, 1): s.box(X(d*2.1)-28, y+80, 56, Y(.05)-y-80, ['#ffffff', '#c9cede'], 4, 9); s.box(X(d*2.1)-28, y+250, 56, 26, '#2f6fd6', 0, 0); s.box(X(d*2.1)-28, y+282, 56, 14, '#3fae5a', 0, 0); s.line([(X(d*2.1)-28, y+84), (X(d*2.1)-28, Y(.05))], 9); s.line([(X(d*2.1)+28, y+84), (X(d*2.1)+28, Y(.05))], 9)
+    for d in (-1, 1): s.box(X(d*2.1)-28, y+80, 56, Y(.05)-y-80, ['#ffffff', '#c9cede'], 4, 9); s.box(X(d*2.1)-28, y+250, 56, 26, '#2f6fd6', 0, 0); s.box(X(d*2.1)-28, y+282, 56, 14, '#d8323a', 0, 0); s.line([(X(d*2.1)-28, y+84), (X(d*2.1)-28, Y(.05))], 9); s.line([(X(d*2.1)+28, y+84), (X(d*2.1)+28, Y(.05))], 9)
     s.poly([(X(-5.8), y+84), (X(5.8), y+84), (X(5.5), y+112), (X(-5.5), y+112)], ['#6f7392', '#9ea3bf'], 8)
     for a in (-4.2, -1.05, 1.05, 4.2): s.box(X(a)-46, y+90, 92, 14, '#fffbe0', 5, 4); s.poly([(X(a)-46, y+112), (X(a)+46, y+112), (X(a)+140, y+390), (X(a)-140, y+390)], [(1, .95, .7, .26), (1, .95, .7, 0)], 0)
-    s.box(X(-5.95), y+2, 1190, 84, ['#ffffff', '#dfe3ee'], 10, 10); s.box(X(-5.95)+5, y+46, 1180, 18, '#2f6fd6', 0, 0); s.box(X(-5.95)+5, y+68, 1180, 10, '#3fae5a', 0, 0); s.text('GAS  ·  SNACKS  ·  SMASH', X(0), y+37, 25, '#2f6fd6', w=0, spread=5); s.box(X(-6.02), y-13, 1204, 22, ['#eef1f8', '#a3a9bf'], 9, 9)
+    s.box(X(-5.95), y+2, 1190, 84, ['#ffffff', '#dfe3ee'], 10, 10); s.box(X(-5.95)+5, y+46, 1180, 18, '#2f6fd6', 0, 0); s.box(X(-5.95)+5, y+68, 1180, 10, '#d8323a', 0, 0); s.text('GAS  ·  SNACKS  ·  SMASH', X(0), y+37, 25, '#2f6fd6', w=0, spread=5); s.box(X(-6.02), y-13, 1204, 22, ['#eef1f8', '#a3a9bf'], 9, 9)
     # ice freezer on the left, price sign on the right
     x, y = X(-8.4), Y(1.7); s.box(x-108, y+6, 216, 156, ['#ffffff', '#cfe2f2', '#9dbfd8'], 8, 9); [s.box(x+a, y+62, 92, 88, ['#dff3ff', '#8cc4e6'], 5, 6) for a in (-98, 6)]; [s.line([(x+a, y+92), (x+a, y+122)], 7, '#4a6f94') for a in (-14, 16)]
     s.box(x-98, y+16, 196, 40, ['#2f6be0', '#1c46a8'], 5, 5); s.text('ICE', x, y+48, 34, '#fff', w=0, spread=8); [s.poly([(x-104+i*30, y+10), (x-80+i*30, y+10), (x-92+i*30, y+17+i % 3*4)], '#fff', 3) for i in range(8)]; s.box(x-118, y-11, 236, 24, ['#ffffff', '#c3dcee'], 10, 9)
@@ -573,7 +573,7 @@ def gas():
     # the pumps
     for x in (X(-4.2), X(0), X(4.2)):
         t = Y(1.85); s.box(x-86, Y(.24), 172, 22, ['#f3d24a', '#caa01f'], 6, 7); s.box(x-68, t+20, 136, 150, ['#f7f8fc', '#c3c8d8'], 8, 9); s.box(x-52, t+34, 104, 48, '#1a1c30', 5, 5); s.text('42.0', x, t+56, 20, '#ffb03a', w=0); s.text('$ OUCH', x, t+76, 15, '#7df0b2', w=0)
-        for i, c in enumerate(('#4bbf73', '#3fae5a', '#2f6fd6')): s.box(x-46+i*33, t+92, 26, 22, c, 4, 4)
+        for i, c in enumerate(('#4bbf73', '#d8323a', '#2f6fd6')): s.box(x-46+i*33, t+92, 26, 22, c, 4, 4)
         s.box(x-52, t+124, 104, 36, ['#2f6fd6', '#1f4fa0'], 4, 4); d = -1 if x < X(0) else 1; s.box(x+d*74-9, t+54, 18, 46, '#2b2740', 5, 6); s.curve((x+d*78, t+96), (x+d*128, t+170), (x+d*100, t+176), (x+d*70, t+150), 9); s.box(x-84, t-11, 168, 34, ['#5a93f0', '#1f4fa0'], 9, 9); s.line([(x-70, t-2), (x+70, t-2)], 4, '#cfe0ff')
     slab(s, 10.2, '#8f8bab', '#c9c6d6', '#6a5a6c', kerb='#2f6fd6')
     for x in range(-9, 10): s.line([(X(x*1.06)+4, Y(.15)), (X(x*1.06)-2, Y(-.03))], 3, '#6a6689')

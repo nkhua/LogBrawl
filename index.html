@@ -1,15 +1,49 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Log Brawl • Timber Falls</title><link rel="stylesheet" href="/src/style.css"></head>
-<body><main>
-<section id="arena" hidden>
-<div id="clock"></div><button id="pause" aria-label="Pause">Ⅱ</button>
-<div id="tags"></div><div id="fx"></div><div id="hud"></div>
-
-<div id="count"></div>
-</section>
-<section id="home" aria-label="Log Brawl">
-<button class="pick" id="sam">SAM<small></small></button>
-<button class="pick" id="ip">IP<small></small></button>
-<div id="actions"><button class="gold" id="solo">VS CPU</button><button id="local">2 PLAYERS</button><button class="help">Controls</button></div>
-</section>
-<section id="modal" hidden><article><h1></h1><div id="info"></div><button class="gold" id="resume"></button><button id="again">Rematch</button><button id="back">Main menu</button></article></section>
-</main><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Log Brawl • Timber Falls</title>
+ <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+ <main>
+  <section id="arena" hidden>
+   <div id="clock"></div>
+   <button id="pause" aria-label="Pause">Ⅱ</button>
+   <div id="ult-banner" hidden></div>
+   <div id="tags"></div>
+   <div id="fx"></div>
+   <div id="hud"></div>
+   <div id="count"></div>
+  </section>
+  <section id="home" aria-label="Log Brawl">
+   <header id="roster-title">
+    <h1>LOG <span>BRAWL</span></h1>
+    <p>Choose your fighters</p>
+   </header>
+   <div id="selection" aria-label="Choose players">
+    <button id="pick-p1" class="seat" aria-pressed="true"><small>Player 1</small><span>Sam</span><em></em></button>
+    <span class="versus">VS</span>
+    <button id="pick-p2" class="seat" aria-pressed="false"><small>Opponent / P2</small><span>IP</span><em></em></button>
+   </div>
+   <div id="roster" aria-label="Fighter roster"></div>
+   <div id="actions">
+    <button class="gold" id="solo">VS CPU</button>
+    <button id="local">2 PLAYERS</button>
+    <button class="help">Controls</button>
+   </div>
+  </section>
+  <section id="modal" hidden>
+   <article>
+    <h1></h1>
+    <div id="info"></div>
+    <button class="gold" id="resume"></button>
+    <button id="again">Rematch</button>
+    <button id="back">Main menu</button>
+   </article>
+  </section>
+ </main>
+ <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

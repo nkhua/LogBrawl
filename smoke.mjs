@@ -46,7 +46,7 @@ try{
  await shows('#stages');await page.waitForFunction(()=>[...document.querySelectorAll('[data-map]')].every(i=>i.style.backgroundImage),null,{timeout:60000});await wait(500);await shot('map-1')
  const dark=await page.evaluate(async()=>{const im=new Image();im.src=document.querySelector('[data-map=falls]').style.backgroundImage.slice(5,-2);await im.decode();const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,0,0,im.width,im.height/3,0,0,1,1);return g.getImageData(0,0,1,1).data[2]<120})
  assert.equal(dark,false,'map thumbnail is missing its background')
- await k.press('KeyD');await wait(700);await shot('map-2');await k.press('KeyD');await wait(700);await shot('map-3')
+ await k.press('KeyD');await wait(700);await shot('map-2');await k.press('KeyD');await wait(700);await shot('map-3');for(const i of [4,5,6]){await k.press('KeyD');await wait(700);await shot('map-'+i)}
  await k.press('KeyG');await shows('#fighters');await k.press('KeyG');await shows('#home');pass('backing out of every screen')
  await k.press('ArrowDown');await k.press('Enter');await k.press('KeyF');await k.press('KeyJ');await shows('#stages');await k.press('KeyA');await k.press('KeyF')
  pass('menus work without a mouse')
@@ -72,6 +72,11 @@ try{
  await prime('Object.assign(m.players[0],{x:-3,y:0,vy:0,guard:0})')
  await k.down('KeyD');await k.down('KeyD');await wait(300);await k.up('KeyD');assert.ok((await me()).x>-2.7);pass('focus loss pauses and controls recover')
  await k.press('Escape');await wait(500);await shot('pause');await k.press('Enter');await wait(100);assert.equal(await page.isVisible('#modal'),false);pass('Enter resumes')
+
+ // Rage: a hurt fighter says how much harder he hits
+ await prime('m.players.forEach((p,i)=>Object.assign(p,{x:i?2.2:-1.6,y:0,vy:0,ground:true,guard:0,meter:0,damage:i?96:168}))')
+ await wait(900);assert.match(await page.textContent('.plate:first-child q'),/Rage ×1\.[34]/);await shot('rage')
+ await prime('m.players.forEach(p=>p.damage=0)');await wait(120);assert.equal(await page.isVisible('.plate q'),false);pass('rage shows on the plate and clears')
 
  // Both ultimates through the real keys
  for(const [i,key,name] of [[0,'h','Sam'],[1,'l','IP']]){
@@ -100,7 +105,7 @@ try{
  assert.ok(await page.isVisible('#side1.waiting'));await page.click('#level');assert.match(await page.textContent('#level'),/Hard/);await page.click('#level');await page.click('#level')
  await page.click('#roster button >> nth=1');await wait(200);await shot('select-cpu');await page.click('#roster button >> nth=1');await shows('#stages');await wait(300);await page.click('#maps button >> nth=1');await begun()
  assert.equal(await page.locator('.tag').last().textContent(),'CPU');await wait(5000);await shot('cpu')
- assert.deepEqual(await page.evaluate(()=>[window.match.stage.id,...window.match.players.map(p=>p.id)]),['moonlight','ip','ip'])
+ assert.deepEqual(await page.evaluate(()=>[window.match.stage.id,...window.match.players.map(p=>p.id)]),['school','ip','ip'])
  assert.ok(await page.evaluate(()=>window.match.players[1].dealt>0));pass('mouse flow, mirror match, second map')
  // Eat him
  await prime('m.freeze=0;m.players.forEach((p,i)=>Object.assign(p,{x:i?1.6:-1.6,y:0,vx:0,vy:0,move:"",stun:0,dodge:0,guard:0,respawn:0,hang:0,climb:0,inhale:0,belly:0,eaten:0,cookie:0,stocks:3,ate:false,buff:i?0:1100}))')

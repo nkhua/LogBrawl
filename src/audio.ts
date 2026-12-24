@@ -88,6 +88,8 @@ export function play(events:Event[],match:Match){
    case 'rise':wet(p)?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
    case 'slam':splash(.9);tone(120,38,.3,.6);break
    case 'splash':splash(.9);break
+   case 'crash':tone(110,34,.35,.7);hiss(900,140,.4,.6,.6,'lowpass');hiss(3200,700,.12,.3);break
+   case 'rage':tone(90,210,.5,.45,'sawtooth');tone(135,320,.5,.25,'square',.05);hiss(400,2600,.45,.35,1.2);break
    case 'shield':tone(1300,700,.16,.3,'square');hiss(5200,2600,.14,.3,3);break
    case 'firewall':[520,780,1040].forEach((n,i)=>tone(n,n,.09,.2,'square',i*.05));break
    case 'throw':hiss(600,2800,.18,.34,1.5);break

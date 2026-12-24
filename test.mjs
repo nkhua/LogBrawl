@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match as Bout,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks} from './src/game.ts'
+import {existsSync} from 'node:fs'
+import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks} from './src/game.ts'
 import {roster} from './src/characters.ts'
 import {stages} from './src/stages.ts'
 import {looks,atlases} from './src/looks.ts'
@@ -204,6 +205,30 @@ test('eating someone over the water does not drown both',()=>{
  const m=new Match(true),[p,q]=m.players;p.buff=1000;airborne(p,8,1);airborne(q,9.5,1)
  step(m,1,{ult:true});for(let i=0;i<30&&!q.eaten;i++){q.y=p.y;q.vy=0;step(m)}
  assert.ok(q.eaten);while(q.eaten)step(m);assert.equal(p.stocks,3);assert.equal(q.stocks,3)
+})
+test('percent cuts both ways: hurt fighters fly further and hit harder',()=>{
+ const smash=(own,theirs)=>{const m=pair('sam','ip','falls'),[a,q]=m.players;a.x=0;q.x=1.3;a.dir=1;a.damage=own;q.damage=theirs
+  for(let i=0;i<40;i++){m.tick([{x:i<3?1:0,hit:i===0},{x:0}]);const e=m.events.find(e=>e.kind==='hit');if(e)return e}}
+ assert.equal(rage({damage:rageFrom}),0);assert.equal(rage({damage:rageFull}),1);assert.equal(rage({damage:900}),1)
+ const calm=smash(0,50),mad=smash(rageFull,50)
+ assert.equal(mad.dmg,Math.round(calm.dmg*(1+rageDamage)));assert.ok(mad.power>calm.power*1.15)
+ // Each extra 50% on the victim adds more launch than the last.
+ const far=[0,50,100,150,200].map(d=>smash(0,d).power),gain=far.slice(1).map((v,i)=>v-far[i])
+ for(let i=1;i<gain.length;i++)assert.ok(gain[i]>=gain[i-1]-1e-9,gain.join())
+ assert.ok(!smash(0,50).lethal);assert.ok(smash(0,120).lethal);assert.ok(!smash(0,90).lethal);assert.ok(smash(rageFull,90).lethal)
+})
+test('crossing 100% announces rage once, and a lost stock clears it',()=>{
+ const m=pair('sam','ip','falls'),[a,q]=m.players;q.damage=95;let seen=0
+ for(let i=0;i<4;i++){a.x=0;q.x=1.3;q.y=0;q.vx=q.vy=0;q.stun=0;q.ground=true;m.freeze=0;for(let t=0;t<12;t++){m.tick([{x:0,hit:t===0},{x:0}]);seen+=m.events.filter(e=>e.kind==='rage').length}}
+ assert.equal(seen,1);q.x=20;m.freeze=0;step(m,2);assert.equal(rage(q),0)
+})
+test('the Burlington maps are static, painted and all laid out differently',()=>{
+ const local=stages.filter(s=>s.set);assert.deepEqual(local.map(s=>s.id),['hq','school','wingers','beach','plains','gas']);assert.equal(stages[0].id,'hq')
+ for(const s of local){
+  assert.ok(s.floors.every(f=>!f.sway),s.id);assert.ok(s.dust)
+  for(const file of [s.art,'set-'+s.id,'lift-'+s.id])assert.ok(existsSync(new URL('public/'+file+'.webp',import.meta.url)),file)
+ }
+ assert.equal(new Set(local.map(s=>JSON.stringify(s.floors))).size,local.length)
 })
 test('any two fighters can meet on any map, mirrors included, and finish a match',()=>{
  for(const stage of stages)for(const a of roster)for(const b of roster){

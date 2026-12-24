@@ -1,4 +1,4 @@
-import {Match,cutIn,matchTicks,outroTicks,speechTicks,bounceTicks,type Event,type Input,type Setup} from './game'
+import {Match,rage,rageDamage,cutIn,matchTicks,outroTicks,speechTicks,bounceTicks,type Event,type Input,type Setup} from './game'
 import {Controllers,glyph,rumble,type Button,type PadEvent} from './controllers'
 import {kit} from './characters'
 import {stages} from './stages'
@@ -62,7 +62,7 @@ function start(){
  match=new Match({...setup,seed:(Math.random()*1e9)|0});count=145;clock=0;shown=null
  arena.hidden=false;arena.classList.remove('preview');resetView();resetEffects()
  el('tags').innerHTML='<div class="tag">P1</div><div class="tag">'+(solo?'CPU':'P2')+'</div>'
- el('hud').innerHTML=match.players.map(p=>'<div class="plate"><u style="'+headStyle(p.id)+'"></u><u class="ouch" style="'+headStyle(p.id,true)+'"></u><b></b>'+nameOf(p)+'<small></small><i><em></em></i><span hidden></span></div>').join('')
+ el('hud').innerHTML=match.players.map(p=>'<div class="plate"><u style="'+headStyle(p.id)+'"></u><u class="ouch" style="'+headStyle(p.id,true)+'"></u><b></b><q hidden></q>'+nameOf(p)+'<small></small><i><em></em></i><span hidden></span></div>').join('')
  const k=controllers.kind(0)
  el('hint').innerHTML=started?'':k?'<b>P1</b> <kbd>'+glyph(k,'south')+'</kbd> Jump <kbd>'+glyph(k,'west')+'</kbd> Attack <kbd>'+glyph(k,'east')+'</kbd> Dash <kbd>'+(k==='ps'?'R1':'RB')+'</kbd> Dodge <kbd>'+glyph(k,'north')+'</kbd> Ult':'<b>P1</b> Move <kbd>A</kbd><kbd>D</kbd> Jump <kbd>W</kbd> Attack <kbd>F</kbd> Dash <kbd>G</kbd> Dodge <kbd>R</kbd> Ult <kbd>H</kbd>'
  started=true;held.clear();song(null);song(match.stage.music);duck(false)
@@ -235,6 +235,9 @@ function hud(){
  for(const [i,p] of match.players.entries()){
   const plate=el('hud').children[i],label=plate.querySelector('span')!
   const b=plate.querySelector('b')!;set(b,p.damage+'%');b.style.color=heat(p.damage)
+  // How much harder he hits right now.
+  const angry=rage(p),fury=plate.querySelector('q') as HTMLElement;fury.hidden=angry<.05||!p.stocks;set(fury,'Rage ×'+(1+rageDamage*angry).toFixed(1))
+  plate.classList.toggle('raging',angry>.55&&p.stocks>0)
   if(jolts[i]&&!--jolts[i])plate.classList.remove('deny','hurt')
   const heads='<s></s>'.repeat(p.stocks),small=plate.querySelector('small')!
   if(small.innerHTML!==heads)small.innerHTML=heads

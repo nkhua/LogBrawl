@@ -28,7 +28,7 @@ for(const [key,file] of [['tech','ult-tech-gym'],['friends','ult-friends'],['pro
 export const fit=(sheet:string,f:number,tall:number)=>{const [,,top,base]=atlases[sheet].frames[f];return tall/(base-top)}
 
 type Still={sheet:string,f:number,scale?:number} // scale is relative to the fighter's own height
-type Cookie={hair:string,shine:string,shoe:string,curls:number[][]}
+type Cookie={hair:string,shine:string,shoe:string,curls:number[][],bowl?:boolean}
 export type Look={
  tall:number                    // standing height in stage units
  swim?:{unit:number,lift:number}// frames 12 and 13 drawn lying down
@@ -60,7 +60,7 @@ export const looks:Record<string,Look>={
   theme:{main:'#ffd93b',light:'#fffbd0',deep:'#2f8f3c'},panel:'#4caf3f',cookie:{hair:'#231d22',shine:'#4a3f48',shoe:'#2f6b3a',curls:curly}},
  ethan:{tall:2.57,head:[95,0,128],hurt:[658,950,124],win:{sheet:'ethan',f:15,bounce:.16},taunt:{sheet:'friends',f:7,scale:.77},sleep:['sleep-newcomers',8],
   introY:.3,introFlip:1,cutin:{sheet:'ethan',f:10},
-  theme:{main:'#c878ff',light:'#f6e2ff',deep:'#d92b3a'},panel:'#a04fe0',cookie:{hair:'#6b4a30',shine:'#a07a4c',shoe:'#c9c4d6',curls:curly}},
+  theme:{main:'#c878ff',light:'#f6e2ff',deep:'#d92b3a'},panel:'#a04fe0',cookie:{hair:'#6b4a30',shine:'#a07a4c',shoe:'#c9c4d6',curls:[],bowl:true}},
 }
 export const lookOf=(p:{id:string})=>looks[character(p.id).id]
 export const unitOf=(id:string)=>id==='sam'?.00965:id==='ip'?.00885:fit(id,0,looks[id].tall)

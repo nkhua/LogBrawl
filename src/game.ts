@@ -19,6 +19,12 @@ export const outroTicks=130
 export const inhaleTicks=84,chewTicks=120,cookieTicks=420
 const buffer=8
 
+// Percent cuts both ways. Hurt fighters fly further, steeply so past 100, but they also hit harder: rage climbs from
+// nothing at rageFrom to its full bonus at rageFull, and goes away with the stock.
+export const rageFrom=35,rageFull=150,rageDamage=.4,rageLaunch=.16
+export const rage=(p:{damage:number})=>Math.max(0,Math.min(1,(p.damage-rageFrom)/(rageFull-rageFrom)))
+export const frailty=(damage:number)=>damage/100+.3*(Math.max(0,damage-60)/100)**1.5
+
 export function fighter(id:string,side:number){
  return {id,side,x:side*2.55,y:0,vx:0,vy:0,dir:-side,ground:true,jumps:2,coyote:0,hang:0,climb:0,regrab:0,
  stride:0,run:0,landing:0,air:0,teeter:0,stocks:3,damage:0,meter:0,buff:0,stun:0,tumble:false,guard:0,
@@ -89,9 +95,10 @@ export class Match{
  launch(p:Fighter,a:Fighter,h:Pick<Hit,'dmg'|'base'|'grow'|'angle'|'radial'>,lean=0,scale=1,face=a.dir){
   if(p.bounce||p.defense){this.emit('shield',p);return false}
   // Sleepers take less per hit, since they can't do anything about it.
-  const d=Math.round(h.dmg*scale*(a.buff?1.25:1)*(p.locked?.7:1))
+  const angry=rage(a),before=p.damage,d=Math.round(h.dmg*scale*(a.buff?1.25:1)*(p.locked?.7:1)*(1+rageDamage*angry))
   p.damage=Math.min(999,p.damage+d);a.dealt+=d
-  const k=(h.base+h.grow*p.damage/100)*(1+(scale-1)*.55)*kit(p).weight*(p.buff?.78:1)*(a.buff?1.15:1)*(p.cookie?1.1:1)
+  if(before<100&&p.damage>=100)this.emit('rage',p)
+  const k=(h.base+h.grow*frailty(p.damage))*(1+rageLaunch*angry)*(1+(scale-1)*.55)*kit(p).weight*(p.buff?.78:1)*(a.buff?1.15:1)*(p.cookie?1.1:1)
   const side=h.radial?sign(p.x-a.x)||face:face
   const rad=h.angle*Math.PI/180
   if(p.locked){
@@ -185,7 +192,7 @@ export class Match{
  private knockouts(){
   const {blast,water}=this.stage
   for(const [i,p] of this.players.entries()){
-   if(!p.wet&&p.y<water){p.wet=true;this.emit('splash',p)}
+   if(!p.wet&&p.y<water){p.wet=true;this.emit(this.stage.dust?'crash':'splash',p)}
    if(p.y>water+.5)p.wet=false
    if(p.eaten||!this.isOut(p.x,p.y,p.stun>0))continue
    const q=this.players[1-i],stocks=p.stocks-1

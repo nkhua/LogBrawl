@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cutIn,chewTicks,type Match,type Fighter,type Event} from './game'
+import {cutIn,chewTicks,rage,type Match,type Fighter,type Event} from './game'
 import {poseFor,sleepStage,ease,mix,type Pose} from './motion'
 import {drawEffects} from './effects'
 import {eats,wet,kit,type Ult} from './characters'
@@ -49,7 +49,7 @@ void main(){vec3 c=texture2D(map,v).rgb*sky;vec2 q=vec2(v.x*1.778,v.y);
  gl_FragColor=vec4(c,1.);}`,{map:null,sky:new T.Vector3(1,1,1),moon:0,sun:0,time:0}),0)
 // Loaded up front so no map ever opens on a black screen.
 const backdrops=new Map<string,T.Texture>()
-for(const s of stages)if(!backdrops.has(s.art))backdrops.set(s.art,image(s.art))
+for(const s of stages)for(const file of s.set?[s.art,'set-'+s.id,'lift-'+s.id]:[s.art])if(!backdrops.has(file))backdrops.set(file,image(file))
 // Radial speed lines behind the action for ultimates and match-point hits.
 const rays=quad(material(flat,`varying vec2 v;uniform vec3 a;uniform vec3 b;uniform float amount;uniform float time;uniform vec2 centre;
 float hash(float n){return fract(sin(n*91.7)*4375.5);}
@@ -62,6 +62,8 @@ const bark=image('log')
 type Log={mesh:T.Mesh,home:number,dip:number,speed:number,y:number}
 let logs:Log[]=[]
 const lifts=[0,1].map(()=>({mesh:quad(picture(bark),2,2.7,1.45),x:0,y:0,alpha:0}))
+// The painted platforms of the maps that have them, in the box art/maps.py draws them in.
+const front=quad(picture(bark),2,18,11.2);front.position.y=1.4;front.visible=false
 const surface=quad(material(flat,`varying vec2 v;varying vec2 w;uniform float time;uniform float level;uniform float dim;uniform vec3 shallow;uniform vec3 deep;
 void main(){float x=w.x;float top=level+.07*sin(x*1.25+time*1.9)+.045*sin(x*2.9-time*2.3);
  float d=top-w.y;if(d<0.)discard;
@@ -78,14 +80,18 @@ export function setStage(next:Stage){
  stage=next
  const u=(lake.material as T.ShaderMaterial).uniforms,s=(surface.material as T.ShaderMaterial).uniforms
  u.map.value=backdrops.get(next.art)!;u.sky.value.set(...next.sky);u.moon.value=Number(!!next.moon);u.sun.value=Number(!!next.sun)
- s.level.value=next.water;s.shallow.value.set(next.shallow);s.deep.value.set(next.deep);ambient.set(...next.light)
+ s.level.value=next.water;s.shallow.value.set(next.shallow??'#000');s.deep.value.set(next.deep??'#000');surface.visible=!next.dust;ambient.set(...next.light)
  for(const l of logs){scene.remove(l.mesh);l.mesh.geometry.dispose();(l.mesh.material as T.Material).dispose()}
- logs=next.floors.map(({x,r,y},i)=>{
+ front.visible=!!next.set
+ logs=(next.set?[]:next.floors).map(({x,r,y},i)=>{
   const h=i?1.8*Math.max(1,r/1.7):4.7*r/7,mesh=quad(picture(bark),2,r*2.04,h);mesh.position.set(x,y-h*.077,0)
   ;(mesh.material as T.ShaderMaterial).uniforms.light.value=ambient
   return {mesh,home:y-h*.077,dip:0,speed:0,y}
  })
- for(const l of lifts)(l.mesh.material as T.ShaderMaterial).uniforms.light.value=ambient
+ for(const m of [front,...lifts.map(l=>l.mesh)]){
+  const o=(m.material as T.ShaderMaterial).uniforms
+  o.light.value=ambient;o.map.value=next.set?backdrops.get((m===front?'set-':'lift-')+next.id)!:bark
+ }
 }
 
 const sheets:Record<string,T.Texture>={},files=new Map<string,T.Texture>()
@@ -227,6 +233,8 @@ function actor(index:number){
    if(match.critical&&p.stun)look.flash=match.freeze%6<3?[1,1,1,1]:[.08,0,.05,.92]
    const pulse=.6+.25*Math.sin(t*9)
    if(match.players[0].id===match.players[1].id)look.glow=index?[.16,.62,1,.95]:[1,.27,.27,.95]
+   // Rage: a red rim that beats faster the angrier he gets.
+   const angry=rage(p);if(angry>.2)look.glow=[1,.2,.08,Math.min(.95,angry*(.6+.35*Math.sin(t*(6+8*angry))))]
    if(p.buff)look.glow=[.2,.86,1,pulse+.15]
    else if(p.charge)look.glow=[1,.85,.2,Math.min(1,p.charge/34)]
    else if(p.meter>=100)look.glow=[1,.88,.25,pulse*.8]
@@ -387,7 +395,7 @@ export function draw(match:Match,clock:number,step=true,paint=true){
   const k=shake*shake*.42
   sx=k*Math.sin(clock*97);sy=k*Math.cos(clock*83)
   for(const l of logs){l.speed+=-l.dip*.09;l.speed*=.86;l.dip+=l.speed;l.mesh.position.y=l.home+l.dip}
-  match.floors.forEach(([x],i)=>{logs[i].mesh.position.x=x})
+  logs.forEach((l,i)=>{l.mesh.position.x=match.floors[i][0]})
  }
  camera.position.set(cx+sx,cy+sy,20);camera.zoom=zoom;camera.updateProjectionMatrix()
  const w=20/zoom,h=11.25/zoom,deep=1.12+.1*(zoom-1)
@@ -409,7 +417,7 @@ export function draw(match:Match,clock:number,step=true,paint=true){
  const [px,py]=project(at.x,at.y+1.3)
  ur.amount.value=amount;ur.time.value=clock;ur.centre.value.set(px/100,1-py/100)
  const dim=1-.45*amount
- for(const l of logs)(l.mesh.material as T.ShaderMaterial).uniforms.dim.value=dim
+ for(const m of [front,...logs.map(l=>l.mesh)])(m.material as T.ShaderMaterial).uniforms.dim.value=dim
  us.dim.value=dim
  for(const g of ghosts){
   if(step&&g.life>0)g.life-=.085

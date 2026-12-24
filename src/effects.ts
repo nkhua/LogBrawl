@@ -1,4 +1,4 @@
-import {cutIn,type Match,type Fighter,type Event} from './game'
+import {cutIn,rage,type Match,type Fighter,type Event} from './game'
 import type {MoveId} from './moves'
 import {ease,mix,sleepStage} from './motion'
 import {kit,wet,eats} from './characters'
@@ -12,7 +12,7 @@ const c=canvas.getContext('2d')!
 const tau=2*Math.PI,ink='#1b1024'
 for(const id in looks)if(looks[id].intro)picture(looks[id].intro!)
 for(const key in atlases)picture(atlases[key].file)
-let water=-1.25
+let water=-1.25,dust:[string,string]|undefined
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a)
 
 type Bit={kind:string,x:number,y:number,vx:number,vy:number,g:number,drag:number,life:number,max:number,size:number,color:string,rot:number,spin:number,text?:string,edge?:string}
@@ -39,9 +39,15 @@ function spray(x:number,y:number,n:number,power:number,color=sea,angle=Math.PI/2
 function crumbs(x:number,y:number,n:number,power:number){
  for(let i=0;i<n;i++){const a=rnd(0,tau),v=rnd(.3,1)*power;add('crumb',x,y,{vx:Math.cos(a)*v,vy:Math.sin(a)*v+.05,g:.012,drag:.98,size:rnd(.05,.13),rot:rnd(0,6),spin:rnd(-.3,.3),color:Math.random()<.25?'#54232a':Math.random()<.5?'#f3a63d':'#ffc766',max:Math.round(rnd(20,44))})}
 }
+// Whatever is under the map answers when someone hits it: water leaps up, ground throws dirt and dust.
+function impact(x:number,n:number,power:number,size:number,max:number){
+ if(!dust){spray(x,water,n,power,sea,Math.PI/2,.55);add('column',x,water,{size,max});return}
+ add('column',x,water,{size:size*.8,max,color:dust[0],edge:dust[1]});puffs(x,water,Math.round(5+size*4),2+size*1.6,.3+size*.14)
+ for(let i=0;i<n;i++){const a=Math.PI/2+rnd(-.8,.8),v=rnd(.3,1)*power;add('chip',x,water,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.012,drag:.985,size:rnd(.05,.13),color:dust[i%2],edge:'#2a1b2e',max:Math.round(rnd(22,46))})}
+}
 export function resetEffects(){bits=[]}
 export function burstEffects(events:Event[],match:Match){
- water=match.stage.water
+ water=match.stage.water;dust=match.stage.dust
  const blast=match.stage.blast
  for(const e of events){
   const p=match.players[e.who],q=match.players[1-e.who]
@@ -94,7 +100,8 @@ export function burstEffects(events:Event[],match:Match){
   if(e.kind==='land')puffs(e.x,e.y,e.power!>13?8:5,e.power!>13?2.2:1.4,e.power!>13?.36:.25)
   if(e.kind==='step'&&(p.buff||Math.abs(p.vx)>4)){puffs(e.x-e.dir!*.4,e.y,p.buff?4:2,p.buff?1:.5,p.buff?.28:.17);if(p.buff)spray(e.x,e.y+.1,5,.16)}
   if(e.kind==='dodge')puffs(e.x,e.y+(p.ground?0:.8),4,1.1,.22)
-  if(e.kind==='grab')for(let i=0;i<5;i++)add('spark',Math.sign(e.x)*7,-.1,{vx:rnd(-.12,.12),vy:rnd(0,.14),size:.07,color:'#fff',max:14})
+  if(e.kind==='grab')for(let i=0;i<5;i++)add('spark',Math.sign(e.x)*match.edge,-.1,{vx:rnd(-.12,.12),vy:rnd(0,.14),size:.07,color:'#fff',max:14})
+  if(e.kind==='rage'){add('ring',e.x,e.y+1.3,{size:2.5,color:'#ff3b30',max:22});add('text',e.x,e.y+3.3,{text:'RAGE!',vy:.025,size:.95,color:'#ff5a3c',max:46});for(let i=0;i<14;i++){const a=i*tau/14;add('spark',e.x,e.y+1.3,{vx:Math.cos(a)*.26,vy:Math.sin(a)*.26,drag:.9,size:.1,color:i%2?'#ffb03a':'#ff3b30',max:20})}}
   if(e.kind==='bounce'){puffs(e.x,e.y,9,2.8,.42);add('ring',e.x,e.y+.05,{size:1.7,color:'#fff',max:16,edge:'flat'})}
   if(e.kind==='rise'){
    if(wet(p)){spray(e.x,e.y,26,.34,sea,Math.PI/2,.5);add('column',e.x,e.y,{size:1,max:22})}
@@ -104,7 +111,7 @@ export function burstEffects(events:Event[],match:Match){
   if(e.kind==='charged'){add('ring',e.x,e.y+1.2,{size:1.9,color:'#fff39a',max:14});add('star',e.x+e.dir!*-.4,e.y+1.6,{size:.6,color:'#fff39a',max:8})}
   if(e.kind==='slam'&&!wet(p)){add('ring',e.x,e.y+.05,{size:2.6,color:theme(p).light,max:20,edge:'flat'});puffs(e.x,e.y,13,3.4,.42);for(let i=0;i<10;i++)add('spark',e.x,e.y+.1,{vx:rnd(-.3,.3),vy:rnd(.05,.24),g:.01,size:.09,color:theme(p).main,max:22})}
   else if(e.kind==='slam'){spray(e.x,e.y+.1,34,.36,sea,Math.PI/2,1.25);add('ring',e.x,e.y+.05,{size:2.6,color:'#8deaff',max:20,edge:'flat'});puffs(e.x,e.y,8,3,.36)}
-  if(e.kind==='splash'){spray(e.x,water,24,.27,sea,Math.PI/2,.55);add('column',e.x,water,{size:.8,max:20});add('ring',e.x,water,{size:1.8,color:'#fff',max:26,edge:'flat'})}
+  if(e.kind==='splash'||e.kind==='crash'){impact(e.x,24,.27,.8,20);add('ring',e.x,water,{size:1.8,color:'#fff',max:26,edge:'flat'})}
   if(e.kind==='ult')for(let i=0;i<18;i++){const a=i*tau/18;add('spark',e.x+Math.cos(a)*3,e.y+1.3+Math.sin(a)*3,{vx:-Math.cos(a)*.2,vy:-Math.sin(a)*.2,drag:.95,size:.09,color:eats(p)?'#4fe3ff':'#ff7fb0',max:16})}
   if(e.kind==='burst'){
    for(let i=0;i<3;i++)add('ring',e.x,e.y+1.2,{size:3+i*2.2,color:i%2?'#fff':'#35dcff',max:20+i*9})
@@ -116,7 +123,7 @@ export function burstEffects(events:Event[],match:Match){
   if(e.kind==='ko'){
    const low=e.y<=blast.bottom+.1,high=e.y>=blast.top-.1,a=low?Math.PI/2:high?-Math.PI/2:e.x>0?Math.PI:0
    add('beam',e.x,low?water:e.y,{rot:a,size:1,color:theme(p).main,edge:theme(p).light,max:46})
-   if(low){spray(e.x,water,70,.5,sea,Math.PI/2,.5);add('column',e.x,water,{size:2.6,max:44})}
+   if(low)impact(e.x,dust?46:70,.5,2.6,44)
    for(let i=0;i<26;i++){const d=a+rnd(-.6,.6);add('spark',e.x,low?water:e.y,{vx:Math.cos(d)*rnd(.2,.65),vy:Math.sin(d)*rnd(.2,.65),drag:.95,size:rnd(.08,.18),color:i%2?'#fff':theme(p).main,max:Math.round(rnd(22,42))})}
   }
  }
@@ -133,12 +140,16 @@ export function stepEffects(match:Match){
   if(p.charge&&p.charge<54&&p.charge%3===0){const a=rnd(0,tau);add('spark',p.x+Math.cos(a)*1.9,p.y+1.2+Math.sin(a)*1.9,{vx:-Math.cos(a)*.15,vy:-Math.sin(a)*.15,drag:.97,size:.07,color:theme(p).light,max:12})}
   if(p.buff&&match.time%9===0)add('drop',p.x+rnd(-.7,.7),p.y+rnd(.2,2),{vy:.05,g:-.001,size:.08,color:'#8df0ff',max:26})
  }
+ // Rage: steam first, then embers, thicker as the percent climbs.
+ for(const p of match.players){const r=rage(p);if(!r||!p.stocks||p.respawn||p.eaten)continue
+  if(match.time%Math.round(14-9*r)===0)add('ember',p.x+(Math.random()<.5?-1:1)*rnd(.45,.95),p.y+rnd(.1,1.7),{vx:rnd(-.008,.008)-p.vx*.0015,vy:rnd(.03,.06),drag:.99,g:-.0006,size:rnd(.07,.11)+.06*r,color:r>.55?(Math.random()<.5?'#ff3b30':'#ff9a2e'):'#ffd0b0',max:Math.round(rnd(22,38))})
+ }
  // Sam always has something playing.
  for(const p of match.players)if(p.id==='sam'&&(p.taunt?match.time%9===0:p.ground&&!p.move&&!p.stun&&!p.locked&&!p.respawn&&Math.abs(p.vx)<.2&&match.time%58===0))
   add('note',p.x-p.dir*.45,p.y+2.5,{vx:-p.dir*rnd(.004,.02),vy:rnd(.018,.03),drag:.995,size:rnd(.3,.42),rot:rnd(-.25,.25),color:Math.random()<.5?'#fff':'#ffd84a',max:70})
  for(const p of match.players)if(p.bounce)add('puff',p.x-p.vx*.05+rnd(-.3,.3),p.y+1-p.vy*.05+rnd(-.3,.3),{size:rnd(.12,.38),vx:rnd(-.01,.01),max:Math.round(rnd(12,26))})
  // Ambient leaves drifting across the lake.
- if(match.time%64===0)add('leaf',rnd(-12,12),9,{vx:rnd(-.03,.03),vy:-.03,drag:1,size:.14,spin:.04,rot:rnd(0,6),color:match.stage.drift[Math.random()<.5?0:1],max:300})
+ if(match.stage.drift.length&&match.time%64===0)add('leaf',rnd(-12,12),9,{vx:rnd(-.03,.03),vy:-.03,drag:1,size:.14,spin:.04,rot:rnd(0,6),color:match.stage.drift[Math.random()<.5?0:1],max:300})
 }
 function blob(x:number,y:number,r:number,h=r){c.beginPath();c.ellipse(x,y,r,h,0,0,tau)}
 function cookie(x:number,y:number,r:number,rot=0){
@@ -189,8 +200,13 @@ function paint(b:Bit){
   c.globalAlpha=.85;c.rotate(b.rot);blob(0,0,b.size,b.size*.42);c.fillStyle=b.color;c.fill();c.lineWidth=.02;c.strokeStyle=ink;c.stroke()
  }else if(b.kind==='note'){
   c.rotate(b.rot+.18*Math.sin(b.life*.12));word(b.size>.36?'♫':'♪',0,0,b.size*1.5,b.color)
+ }else if(b.kind==='ember'){
+  // A little flame, licking upward.
+  c.globalAlpha=Math.min(1,b.life/b.max*2);const r=b.size*(1-f*.55),lick=Math.sin(b.life*.5)*r*.5
+  const flame=(k:number)=>{c.beginPath();c.moveTo(lick*k,-r*2.1*k);c.quadraticCurveTo(r*1.1*k,-r*.3*k,r*.75*k,r*.45*k);c.quadraticCurveTo(0,r*1.3*k,-r*.75*k,r*.45*k);c.quadraticCurveTo(-r*1.1*k,-r*.3*k,lick*k,-r*2.1*k);c.closePath()}
+  c.lineJoin='round';flame(1);c.lineWidth=.05;c.strokeStyle=ink;c.stroke();c.fillStyle=b.color;c.fill();flame(.5);c.fillStyle='#fff0a8';c.fill()
  }else if(b.kind==='chip'){
-  c.rotate(b.life*.2);c.fillStyle=b.color;c.fillRect(-b.size,-b.size*.6,b.size*2,b.size*1.2);c.lineWidth=.03;c.strokeStyle='#0b3f86';c.strokeRect(-b.size,-b.size*.6,b.size*2,b.size*1.2)
+  c.rotate(b.life*.2);c.fillStyle=b.color;c.fillRect(-b.size,-b.size*.6,b.size*2,b.size*1.2);c.lineWidth=.03;c.strokeStyle=b.edge??'#0b3f86';c.strokeRect(-b.size,-b.size*.6,b.size*2,b.size*1.2)
  }else if(b.kind==='cookie')cookie(0,0,b.size,b.rot)
  else if(b.kind==='crumb'||b.kind==='shard'){
   c.globalAlpha=1;c.rotate(b.rot);const r=b.size*Math.min(1,b.life/b.max*3)
@@ -202,7 +218,7 @@ function paint(b:Bit){
   if(h<=0)return
   c.globalAlpha=.94
   const shape=(k:number)=>{c.beginPath();c.moveTo(-w*1.5*k,0);c.quadraticCurveTo(-w*.6*k,-h*.3,-w*.7*k,-h*.85*k);for(let i=0;i<3;i++){const l=-.7+i*.4667;c.bezierCurveTo((l-.12)*w*k,-h*k*(i===1?1.3:1.1),(l+.6)*w*k,-h*k*(i===1?1.3:1.1),(l+.4667)*w*k,-h*.85*k)};c.quadraticCurveTo(w*.6*k,-h*.3,w*1.5*k,0);c.closePath()}
-  c.lineJoin='round';shape(1);c.lineWidth=.1;c.strokeStyle='#0b3f86';c.stroke();c.fillStyle='#22b7f5';c.fill();shape(.66);c.fillStyle='#c4f6ff';c.fill()
+  c.lineJoin='round';shape(1);c.lineWidth=.1;c.strokeStyle=b.edge?ink:'#0b3f86';c.stroke();c.fillStyle=b.edge??'#22b7f5';c.fill();shape(.66);c.fillStyle=b.edge?b.color:'#c4f6ff';c.fill()
  }else if(b.kind==='beam'){
   // A fan of light firing in from where the fighter crossed the line.
   c.globalAlpha=1-ease(.45,1,f);c.rotate(-b.rot)
@@ -342,6 +358,12 @@ function cookieFighter(p:Fighter,t:number){
  for(const [x,y,r] of [[-.52,.2,.1],[.5,.28,.11],[-.2,.56,.09],[.22,.6,.08],[.6,-.12,.08],[-.6,-.16,.08]]){blob(x,y,r);c.fillStyle='#54232a';c.fill();blob(x-.025,y-.03,r*.35);c.fillStyle='#8d4a3f';c.fill()}
  // Hair keeps him recognisable.
  const curls=look.curls
+ if(look.bowl){
+  // Straight fringe, nothing below it.
+  c.beginPath();c.moveTo(-.74,-.4);c.bezierCurveTo(-.78,-1.12,.78,-1.12,.74,-.4);for(let i=1;i<=6;i++)c.lineTo(.74-i*.2467,-.4+(i%2?.05:0));c.closePath()
+  c.lineJoin='round';c.lineWidth=.11;c.strokeStyle=ink;c.stroke();c.fillStyle=look.hair;c.fill()
+  c.lineWidth=.045;c.strokeStyle=look.shine;for(const x of [-.42,-.14,.16,.44]){c.beginPath();c.moveTo(x*.6,-.84);c.quadraticCurveTo(x*1.1,-.72,x*1.2,-.54);c.stroke()}
+ }
  for(const [x,y,r] of curls){blob(x,y,r+.055);c.fillStyle=ink;c.fill()}
  for(const [x,y,r] of curls){blob(x,y,r);c.fillStyle=look.hair;c.fill();blob(x-.05,y-.06,r*.5);c.fillStyle=look.shine;c.fill()}
  const blink=!panic&&t%2.6<.12

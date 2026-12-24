@@ -14,7 +14,7 @@ const random='random'
 
 export function createMenu(on:{pad(i:number):{kind?:Kind,name:string},start(c:Choice):void,preview(stage:string|null):void,controls():void,sound():boolean,music():boolean,thumbs():Promise<Record<string,string>>}){
  let screen:Screen='home',timer=0
- const choice:Choice={solo:true,level:1,fighters:['sam','ip'],stage:'falls'}
+ const choice:Choice={solo:true,level:1,fighters:['sam','ip'],stage:stages[0].id}
  const cells=[...roster.map(c=>c.id),random],maps=[...stages.map(s=>s.id),random]
  const at=[0,Math.min(1,roster.length-1)],locked=[false,false]
  let map=0
@@ -27,9 +27,10 @@ export function createMenu(on:{pad(i:number):{kind?:Kind,name:string},start(c:Ch
   const s=stages.find(s=>s.id===id)
   return '<button data-i="'+i+'"><i'+(s?' data-map="'+s.id+'"':' class="dice"')+'>'+(s?'':'?')+'</i><b>'+(s?s.name:'Random')+'</b></button>'
  }).join('')
+ const mapColumns=maps.length<=4?maps.length:Math.ceil(maps.length/2)
  const columns=cells.length<=4?cells.length:cells.length<=8?4:5
  el('roster').style.setProperty('--n',String(columns))
- el('maps').style.setProperty('--n',String(Math.min(4,maps.length)))
+ el('maps').style.setProperty('--n',String(mapColumns))
 
  function show(next:Screen){
   screen=next;clearTimeout(timer)
@@ -79,7 +80,7 @@ export function createMenu(on:{pad(i:number):{kind?:Kind,name:string},start(c:Ch
  function drawMaps(){
   for(const b of el('maps').children)b.classList.toggle('on',Number((b as HTMLElement).dataset.i)===map)
   const s=stages.find(s=>s.id===maps[map])
-  el('mapname').textContent=s?s.name:'Random';el('mapinfo').textContent=s?s.blurb:'Let the lake decide.'
+  el('mapname').textContent=s?s.name:'Random';el('mapinfo').textContent=s?s.blurb:'Could be anywhere.'
   el('stages').classList.toggle('mystery',!s);on.preview(s?s.id:null)
  }
  const roll=(list:string[])=>Math.floor(Math.random()*(list.length-1))
@@ -143,7 +144,7 @@ export function createMenu(on:{pad(i:number):{kind?:Kind,name:string},start(c:Ch
   }else if(screen==='stages'){
    if(a==='ok')go()
    else if(a==='back'){locked[0]=locked[1]=false;ui('move');show('fighters')}
-   else if(a!=='alt'){map=step(maps,map,a,4);ui('move');drawMaps()}
+   else if(a!=='alt'){map=step(maps,map,a,mapColumns);ui('move');drawMaps()}
   }
  }
  show('home')

@@ -23,17 +23,29 @@ export function think(m:Match,i:number,level:Level):Input{
  if(p.respawn)return {x:0,jump:p.respawn<100}
  if(p.hang||!p.ground&&(abs(p.x)>7||p.y<-.1))return recover(p)
  const dx=q.x-p.x,gap=abs(dx),dy=q.y-p.y,face=sign(dx)||1
+ if(p.eaten||p.belly)return none
+ if(p.inhale)return {x:face}
+ if(p.cookie){
+  // Roll away and struggle, harder at higher levels.
+  const run=abs(p.x-face*1.5)>6?face:-face
+  return {x:run,hit:m.random()<.04+level*.05,jump:gap<2&&m.random()<.05}
+ }
  if(p.move){
   const chain=movesOf(p.ip)[p.move].next
   if(b.hold)b.hold--
   return {x:0,hold:b.hold>0,hit:!!chain&&p.connected>0&&p.t%5===0&&m.random()<follow}
  }
  // React once to each swing instead of rerolling every tick.
- if(!q.move)b.reacted=false
+ if(!q.move&&!q.inhale)b.reacted=false
  else if(!b.reacted&&gap<2.6&&abs(dy)<2&&q.t>=(level===2?2:5)){
   b.reacted=true
   if(m.random()<evade)return {x:m.random()<.5?-face:face,dodge:true}
  }
+ if(q.inhale&&q.inhale<74&&(q.x-p.x)*q.dir<0&&gap<6){
+  if(!b.reacted){b.reacted=true;if(m.random()<evade*1.4)return {x:-face,dodge:true}}
+  return {x:m.random()<.3+level*.3?-face:0,jump:level>0&&m.random()<.03}
+ }
+ if(p.ip&&p.buff&&!p.ate&&!p.inhaleWait&&!q.respawn&&!q.guard&&!q.hang&&gap>1.2&&gap<4.4&&abs(dy)<1.2&&abs(q.x)<7&&m.random()<.012+level*.012)return {x:0,ult:true}
  if(p.meter>=100&&!p.buff&&(p.ip||q.damage>35||p.damage>90)&&m.random()<.03+level*.03)return {x:0,ult:true}
  if(b.wait-->0)return keep(p,b.x,b.down)
  b.wait=Math.round(pace*(.6+m.random()*.8));b.down=false

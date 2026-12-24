@@ -161,3 +161,37 @@ test('pose selection covers sprint, takeoff, descent, landing and hanging',()=>{
  assert.equal(frameFor(p),1)
  airborne(p,7.3,-.2,-1);step(m);assert.equal(frameFor(p),15)
 })
+function feast(gap=3,victim={}){
+ const m=new Match(true),[p,q]=m.players;p.x=-gap/2;q.x=gap/2;p.buff=1000
+ step(m,1,{ult:true})
+ let n=0;while(!q.eaten&&p.inhale&&n++<200)step(m,1,{},victim)
+ return [m,p,q]
+}
+test('IP inhales, chews and spits out a cookie, once per ultimate',()=>{
+ const [m,p,q]=feast();assert.ok(q.eaten);assert.ok(p.ate)
+ while(q.eaten)step(m)
+ assert.ok(q.cookie>0);assert.equal(q.damage,9)
+ step(m,1,{},{hit:true});step(m,20);assert.equal(q.move,'')
+ step(m,1,{ult:true});assert.equal(p.inhale,0);assert.ok(m.events.some(e=>e.kind==='deny'))
+})
+test('mashing breaks out of the cookie sooner and shoves IP away',()=>{
+ const time=mash=>{const [m,p,q]=feast();while(q.eaten)step(m);p.x=-6;let n=0;while(q.cookie){step(m,1,{},{hit:mash&&n%6===0});n++}return n}
+ assert.ok(time(true)<time(false)*.5)
+ const [m,p,q]=feast();while(q.eaten)step(m);step(m,40);q.cookie=2;p.x=q.x-1;p.y=q.y;step(m,3)
+ assert.ok(p.stun>0);assert.ok(p.damage>0)
+})
+test('running from the edge of its reach, or dodging, escapes the inhale',()=>{
+ let [,p,q]=feast(5,{x:1});assert.equal(q.eaten,0);assert.equal(p.ate,false);assert.ok(p.inhaleWait>0)
+ const m=new Match(true);[p,q]=m.players;p.x=-.8;q.x=.8;p.buff=1000
+ step(m,1,{ult:true});step(m,6);step(m,1,{},{x:-1,dodge:true});step(m,24);assert.equal(q.eaten,0);assert.ok(q.x<p.x)
+})
+test('hits on a cookie take bites and heal IP, and the cookie ends with the buff',()=>{
+ const [m,p,q]=feast();while(q.eaten)step(m);step(m,60);p.damage=50;p.x=q.x-1.3;p.y=q.y
+ step(m,1,{hit:true});step(m,8);assert.equal(q.bites,1);assert.equal(p.damage,44)
+ m.freeze=0;p.buff=1;step(m,2);assert.equal(q.cookie,0)
+})
+test('eating someone over the water does not drown both',()=>{
+ const m=new Match(true),[p,q]=m.players;p.buff=1000;airborne(p,8,1);airborne(q,9.5,1)
+ step(m,1,{ult:true});for(let i=0;i<30&&!q.eaten;i++){q.y=p.y;q.vy=0;step(m)}
+ assert.ok(q.eaten);while(q.eaten)step(m);assert.equal(p.stocks,3);assert.equal(q.stocks,3)
+})

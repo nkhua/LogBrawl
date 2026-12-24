@@ -9,6 +9,8 @@ type Tap=typeof tapKeys[number]
 export const matchTicks=18000
 export const samUlt=160,ipUlt=128,cutIn=44
 export const outroTicks=130
+// IP's second course: inhale time, chewing time and how long his rival stays a cookie.
+export const inhaleTicks=84,chewTicks=84,cookieTicks=420
 const buffer=8
 export const platforms=[[0,7,0],[-5,1.5,3.15],[5,1.5,3.15]]
 export const blast={x:13,top:12,bottom:-4.6}
@@ -19,6 +21,7 @@ export function fighter(ip:boolean,side:number){
  stride:0,run:0,landing:0,air:0,teeter:0,stocks:3,damage:0,meter:0,buff:0,stun:0,tumble:false,guard:0,
  move:'' as MoveId|'',t:0,charge:0,connected:0,recovered:false,
  dodge:0,dodgeX:0,dodgeWait:0,airDodged:false,respawn:0,fresh:false,
+ inhale:0,inhaleWait:0,ate:false,belly:0,sucked:0,eaten:0,cookie:0,bites:0,
  combo:0,comboTime:0,dealt:0,kos:0,falls:0,wet:false,
  buf:{jump:0,hit:0,special:0,ult:0,dodge:0} as Record<Tap,number>}
 }
@@ -27,7 +30,7 @@ export type Event={kind:string,x:number,y:number,who:number,power?:number,angle?
 const sign=Math.sign,abs=Math.abs
 const toward=(v:number,to:number,by:number)=>v<to?Math.min(to,v+by):Math.max(to,v-by)
 export const isOut=(x:number,y:number,launched:boolean)=>abs(x)>blast.x||y<blast.bottom||y>blast.top&&launched
-export const safe=(p:Fighter)=>!!p.guard||!!p.respawn||!!p.climb||p.dodge>5&&p.dodge<=21
+export const safe=(p:Fighter)=>!!p.eaten||!!p.guard||!!p.respawn||!!p.climb||p.dodge>5&&p.dodge<=21
 
 export class Match{
  players:Fighter[]
@@ -55,7 +58,7 @@ export class Match{
  launch(p:Fighter,a:Fighter,h:Pick<Hit,'dmg'|'base'|'grow'|'angle'|'radial'>,lean=0,scale=1){
   const d=Math.round(h.dmg*scale*(a.buff?1.3:1))
   p.damage=Math.min(999,p.damage+d);a.dealt+=d
-  const k=(h.base+h.grow*p.damage/100)*(1+(scale-1)*.55)*(p.ip?.9:1)*(p.buff?.78:1)*(a.buff?1.15:1)
+  const k=(h.base+h.grow*p.damage/100)*(1+(scale-1)*.55)*(p.ip?.9:1)*(p.buff?.78:1)*(a.buff?1.15:1)*(p.cookie?1.1:1)
   const side=h.radial?sign(p.x-a.x)||a.dir:a.dir
   const rad=h.angle*Math.PI/180
   p.vx=side*Math.cos(rad)*k+lean*k*.09
@@ -63,7 +66,12 @@ export class Match{
   if(p.vy<0&&p.ground)p.vy*=-.8
   p.stun=Math.round(7+k*1.28);p.tumble=k>15
   p.dir=-side
-  p.ground=false;p.move='';p.t=p.charge=p.hang=p.climb=p.dodge=p.landing=p.teeter=0;p.regrab=12
+  p.ground=false;p.move='';p.t=p.charge=p.hang=p.climb=p.dodge=p.landing=p.teeter=p.inhale=0;p.regrab=12
+  if(p.cookie&&a.ip){
+   // Every hit on a cookie is a bite, and bites are good for you.
+   p.bites=Math.min(5,p.bites+1);p.cookie=Math.max(1,p.cookie-45);a.damage=Math.max(0,a.damage-6)
+   this.emit('bite',p,{y:p.y+.8})
+  }
   p.recovered=false;p.airDodged=false;p.jumps=Math.max(1,p.jumps)
   if(!p.buff)p.meter=Math.min(100,p.meter+d*.45)
   if(!a.buff)a.meter=Math.min(100,a.meter+d*.95)
@@ -100,6 +108,7 @@ export class Match{
   const order=this.time&1?[0,1]:[1,0]
   for(const i of order)if(this.tryUltimate(i,inputs[i]))return
   for(const i of order)this.move(this.players[i],inputs[i],this.players[1-i])
+  for(const i of order)this.suck(this.players[i],this.players[1-i])
   // Collect every connecting hit first, then apply, so same-tick trades hurt both sides.
   const landed:[Fighter,Fighter,Hit,number][]=[]
   for(const p of this.players){
@@ -126,7 +135,7 @@ export class Match{
   for(const [i,p] of this.players.entries()){
    if(!p.wet&&p.y<water){p.wet=true;this.emit('splash',p)}
    if(p.y>water+.5)p.wet=false
-   if(!isOut(p.x,p.y,p.stun>0))continue
+   if(p.eaten||!isOut(p.x,p.y,p.stun>0))continue
    const q=this.players[1-i],stocks=p.stocks-1
    this.emit('ko',p,{x:Math.max(-blast.x,Math.min(blast.x,p.x)),y:Math.max(blast.bottom,Math.min(blast.top,p.y))})
    q.kos++;this.freeze=12
@@ -139,8 +148,9 @@ export class Match{
  }
  private tryUltimate(i:number,k:Input){
   const p=this.players[i],q=this.players[1-i]
-  if(k.ult&&(p.meter<100||p.buff))this.emit('deny',p)
-  if(!p.buf.ult||p.meter<100||p.stun||p.hang||p.climb||p.buff||p.move||p.dodge||p.respawn)return false
+  // While the cookie power lasts, the same button inhales instead.
+  if(k.ult&&(p.buff?p.ate||p.inhaleWait:p.meter<100))this.emit('deny',p)
+  if(!p.buf.ult||p.meter<100||p.stun||p.hang||p.climb||p.buff||p.move||p.dodge||p.respawn||p.cookie||p.eaten)return false
   if(!p.ip&&(q.respawn||q.guard)){if(k.ult)this.emit('deny',p);return false}
   p.buf.ult=0;p.dir=sign(q.x-p.x)||p.dir;p.meter=0;p.vx=0
   this.actor=i;this.ultimate=this.ultLength=p.ip?ipUlt:samUlt
@@ -154,7 +164,7 @@ export class Match{
   if(a.ip){
    if(t===96){
     this.emit('burst',a)
-    a.buff=1200
+    a.buff=1200;a.ate=false;a.inhaleWait=0
    }
    if(!this.ultimate&&!safe(q)&&abs(q.x-a.x)<4.6&&abs(q.y-a.y)<3.4)
     this.launch(q,{...a,buff:0,meter:0},{dmg:8,base:13,grow:3,angle:48,radial:true})
@@ -166,6 +176,43 @@ export class Match{
    this.emit('trample',q,{y:q.y+1+this.random(),dmg:3,dir:a.dir})
   }
   if(!this.ultimate){this.launch(q,a,{dmg:16,base:13,grow:11,angle:40});a.meter=0}
+ }
+ private suck(p:Fighter,q:Fighter){
+  q.sucked=0
+  if(!p.inhale||p.inhale>inhaleTicks-10||safe(q)||q.hang||q.climb||q.respawn)return
+  const gap=(q.x-p.x)*p.dir,dy=q.y-p.y
+  if(gap<-.5||gap>6||abs(dy)>2.7)return
+  // Weak at the end of its reach, so running, dodging or grabbing the ledge gets you out.
+  const pull=1-Math.max(0,gap)/6
+  q.sucked=pull;q.x-=p.dir*(2.2+7*pull)/60
+  if(pull>.45){q.ground=false;q.vy=Math.max(q.vy*.8,-1);q.y+=(p.y+.25-q.y)*.1}
+  if(gap>1.05||abs(dy)>1.5)return
+  p.inhale=0;p.ate=true;p.belly=q.eaten=chewTicks;p.vx=0
+  q.move='';q.t=q.charge=q.stun=q.dodge=q.sucked=q.vx=q.vy=0;q.tumble=false
+  this.freeze=9;this.emit('gulp',p)
+ }
+ private digest(p:Fighter,k:Input,q:Fighter){
+  // Floats while his mouth is full, so eating someone over the water isn't a double KO.
+  p.belly--;p.vx=toward(p.vx,k.x*2.4,.5);p.x+=p.vx/60
+  p.vy=Math.max(-1.2,p.vy-26/60);const old=p.y;p.y+=p.vy/60;p.ground=false
+  for(const [x,r,y] of platforms)if(abs(p.x-x)<=r&&old>=y&&p.y<=y){p.y=y;p.vy=0;p.ground=true;p.jumps=2;p.recovered=false}
+  q.x=p.x;q.y=p.y+.4;q.eaten=p.belly
+  if(p.belly===58||p.belly===38||p.belly===18){
+   q.damage=Math.min(999,q.damage+3);p.dealt+=3;this.emit('chew',p,{dmg:3})
+  }
+  if(p.belly)return
+  Object.assign(q,{x:p.x+p.dir,y:p.y+.7,vx:p.dir*8,vy:9,ground:false,jumps:1,cookie:cookieTicks,bites:0,guard:26,dir:-p.dir,regrab:20,recovered:true})
+  this.emit('cookie',q)
+ }
+ private wobble(p:Fighter,k:Input,q:Fighter){
+  // A cookie can only roll, hop and struggle. Mashing breaks out sooner.
+  p.cookie--
+  if(k.hit||k.special||k.dodge||k.ult){p.cookie=Math.max(0,p.cookie-11);this.emit('wiggle',p)}
+  for(const key of ['hit','special','dodge','ult'] as const)p.buf[key]=0
+  if(p.cookie&&q.buff)return
+  p.cookie=p.bites=0;p.guard=24;p.stun=0;p.tumble=false;p.vy=Math.max(p.vy,7);p.ground=false;p.jumps=1;p.recovered=false
+  this.emit('crumble',p)
+  if(!safe(q)&&abs(q.x-p.x)<2.6&&abs(q.y-p.y)<2.4)this.launch(q,p,{dmg:7,base:12,grow:4,angle:50,radial:true})
  }
  private start(p:Fighter,id:MoveId){
   p.move=id;p.t=p.charge=p.connected=0;p.guard=0;p.teeter=0
@@ -217,7 +264,11 @@ export class Match{
   for(const key of ['guard','regrab','buff','comboTime','dodgeWait'] as const)if(p[key])p[key]--
   for(const key of tapKeys)if(p.buf[key])p.buf[key]--
   if(!p.comboTime)p.combo=0
+  if(p.inhaleWait)p.inhaleWait--
+  if(p.eaten)return
   if(p.respawn){this.waitToRespawn(p,k);return}
+  if(p.belly){this.digest(p,k,q);return}
+  if(p.cookie)this.wobble(p,k,q)
   if(p.climb){
    const f=1-(--p.climb)/12,side=sign(p.x)
    p.y=-1.6+1.6*Math.min(1,f*1.5);p.x=side*(7.34-.7*Math.max(0,f*2-1))
@@ -244,6 +295,9 @@ export class Match{
    p.vx=p.dodgeX*(p.dodge>6?9.5:3)
    if(p.ground&&abs(p.x+p.vx/60)>6.7&&p.y===0)p.vx=0
    if(!p.dodge)p.dodgeWait=16
+  }else if(p.inhale){
+   p.inhale--;p.vx=toward(p.vx,k.x*1.6,.8);if(!p.ground)p.vy=Math.max(p.vy,-2)
+   if(!p.inhale)p.inhaleWait=100
   }else{
    this.advance(p,k)
    if(!p.move)this.act(p,k,q)
@@ -276,6 +330,9 @@ export class Match{
  }
  private act(p:Fighter,k:Input,q:Fighter){
   p.dir=sign(k.x)||(p.ground?sign(q.x-p.x):0)||p.dir
+  if(p.buf.ult&&p.ip&&p.buff&&!p.ate&&!p.inhaleWait){
+   p.buf.ult=0;p.inhale=inhaleTicks;p.guard=0;p.dir=sign(q.x-p.x)||p.dir;this.emit('inhale',p);return
+  }
   if(p.buf.dodge&&!p.dodgeWait&&(p.ground||!p.airDodged)){
    p.buf.dodge=0;p.dodge=24;p.dodgeX=sign(k.x);p.guard=0
    if(!p.ground){p.airDodged=true;p.vy=k.up?8:k.down?-7:2}
@@ -283,15 +340,15 @@ export class Match{
   }
   if(p.buf.jump&&p.jumps){
    const ground=p.ground||!!p.coyote
-   p.buf.jump=0;p.jumps--;p.vy=13.4;p.ground=false;p.coyote=0;p.teeter=0
+   p.buf.jump=0;p.jumps--;p.vy=p.cookie?11.5:13.4;p.ground=false;p.coyote=0;p.teeter=0
    if(k.x)p.vx=k.x*(p.ip?5.4:6.2)
    this.emit(ground?'jump':'double',p)
   }
-  this.choose(p,k,q)
+  if(!p.cookie)this.choose(p,k,q)
   if(!p.move&&k.down&&p.ground&&p.y>0){p.y-=.12;p.ground=false;p.coyote=0;p.jumps=1}
  }
  private steer(p:Fighter,k:Input){
-  const top=(p.ip?5.4:6.2)*(p.buff?1.5:1)
+  const top=(p.cookie?4.2:p.ip?5.4:6.2)*(p.buff?1.4:1)
   if(p.move==='dash'){
    if(p.t<6)p.vx*=.8
    else if(p.t<=22)p.vx=p.dir*(p.ip?11:9.6)

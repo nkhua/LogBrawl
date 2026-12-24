@@ -8,7 +8,7 @@ export function ease(a:number,b:number,t:number){
 }
 // How an illustrated frame is bent on this tick. rot is radians, positive leans forward.
 // smear stretches whatever reaches out in front, at height smearY.
-export type Pose={f:number,rot:number,sx:number,sy:number,bend:number,smear:number,dx:number,dy:number,pivot:number,smearY:number}
+export type Pose={f:number,rot:number,sx:number,sy:number,bend:number,smear:number,dx:number,dy:number,pivot:number,smearY:number,bulge?:[number,number,number,number]}
 const base:Pose={f:0,rot:0,sx:1,sy:1,bend:0,smear:0,dx:0,dy:0,pivot:0,smearY:1.6}
 
 // Keys: tick, frame, rot, sx, sy, bend, smear, dx, dy. The frame holds until the next key
@@ -57,6 +57,11 @@ export function poseFor(p:Fighter,clock=0):Pose{
  if(p.stun){
   if(p.tumble)return {...base,f:14,pivot:1.2,rot:-p.stun*.24}
   return {...base,f:14,pivot:1,rot:-.32*ease(0,10,p.stun),bend:-.12*ease(0,8,p.stun)}
+ }
+ if(p.inhale){
+  // Rears back, then plants himself and pulls with the whole head.
+  const t=84-p.inhale,wind=ease(0,7,t)*(1-ease(8,12,t)),on=ease(9,14,t)*ease(0,8,p.inhale),shake=s(clock*70)*on
+  return {...base,f:t<9?8:11,rot:-.16*wind+.03*on+.012*shake,sx:1+.05*on,sy:1-.04*on+.012*shake,bend:-.2*wind,dx:.02*shake,bulge:[t<9?.35:.62,t<9?1.9:1.62,.62,.34*on+.03*shake]}
  }
  if(p.dodge){
   const u=1-p.dodge/24

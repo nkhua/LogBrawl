@@ -32,7 +32,8 @@ const controls=`<table><tr><th>Action</th><th>P1</th><th>P2</th><th>Pad</th></tr
 <tr><td>Dodge, or roll with a direction</td><td>R</td><td>I</td><td>RB</td></tr>
 <tr><td>Ultimate, when the bar is full</td><td>H</td><td>L</td><td>Y</td></tr></table>
 <ul><li><b>Tap attack ×3</b> combo</li><li><b>Side + hold attack</b> charged heavy</li><li><b>Down + attack</b> launcher</li>
-<li><b>In the air:</b> plain, up or down + attack</li></ul>
+<li><b>In the air:</b> plain, up or down + attack</li>
+<li><b>IP, powered up:</b> ultimate again to eat your rival, once</li><li><b>Turned into a cookie?</b> Mash to break out</li></ul>
 <p>Damage makes you fly further. Knock your rival out three times. M mutes.</p>`
 type Mode='pause'|'help'|'end'
 function panel(title:string,info:string,mode:Mode){
@@ -170,6 +171,7 @@ function tick(){
   for(const e of match.events){
    if(e.kind==='deny')jolt(e.who,'deny')
    if(e.kind==='hit'||e.kind==='trample')jolt(e.who,'hurt')
+   if(e.kind==='chew')jolt(1-e.who,'hurt')
   }
  }
  stepEffects(match)
@@ -204,13 +206,13 @@ function hud(){
   if(jolts[i]&&!--jolts[i])plate.classList.remove('deny','hurt')
   const heads='<s></s>'.repeat(p.stocks),small=plate.querySelector('small')!
   if(small.innerHTML!==heads)small.innerHTML=heads
-  plate.querySelector('em')!.style.width=(p.buff?p.buff/12:p.meter)+'%'
+  plate.querySelector('em')!.style.width=(p.cookie?p.cookie/4.2:p.buff?p.buff/12:p.meter)+'%'
   plate.classList.toggle('full',p.meter>=100||!!p.buff)
-  const text=p.buff?'🍪 '+Math.ceil(p.buff/60)+'s':p.meter>=100?'Ultimate '+(i?solo?'ready':'[L]':'[H]'):plate.classList.contains('deny')?'Not ready':''
+  const text=p.cookie?'Mash to break free!':p.eaten?'Eaten!':p.buff?'🍪 '+Math.ceil(p.buff/60)+'s'+(p.ate?'':' · '+(i?solo?'hungry':'[L] eat':'[H] eat')):p.meter>=100?'Ultimate '+(i?solo?'ready':'[L]':'[H]'):plate.classList.contains('deny')?'Not ready':''
   set(label,text);label.hidden=!text
   const tag=el('tags').children[i] as HTMLElement
-  tag.hidden=!!match.ultimate||!!match.critical||match.winner>=0||!p.stocks
-  const [left,top]=project(p.x,p.y+(p.hang?1.95:(p.ip?2.75:3.1)*(p.buff?1.2:1)))
+  tag.hidden=!!p.eaten||!!match.ultimate||!!match.critical||match.winner>=0||!p.stocks
+  const [left,top]=project(p.x,p.y+(p.cookie?2.35:p.hang?1.95:(p.ip?2.75:3.1)*(p.buff?1.2:1)))
   const out=left<3||left>97||top<6||top>100
   tag.classList.toggle('out',out)
   tag.style.left=Math.max(4,Math.min(96,left))+'%';tag.style.top=Math.max(9,Math.min(80,top))+'%'

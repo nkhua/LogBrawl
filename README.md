@@ -41,6 +41,8 @@ Damage makes you fly further. Presses are remembered for 8 ticks, so an early in
 
 The yellow meter fills from dealing and taking damage. Sam's Heartbreaker sends the crowd through his rival. IP's Cookie Monster knocks nearby rivals back and gives him 20 seconds of extra speed, damage, launch power, size and weight.
 
+Once during those 20 seconds, IP can press Ultimate again to inhale. If he catches his rival he chews them up and spits out a cookie. The cookie is still playable: it can roll and hop but not attack, for up to 7 seconds. Each hit IP lands takes a bite and heals him 6%. Mashing buttons breaks out sooner, and the burst knocks IP away if he is close. To avoid being eaten, run from the edge of his reach, dodge, or hold the ledge. A miss leaves his one meal unused but needs a short breather.
+
 ## Development
 
 This project uses Node.js and npm. From the project folder:

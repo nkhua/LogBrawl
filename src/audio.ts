@@ -72,6 +72,13 @@ export function play(events:Event[],match:Match){
    case 'rise':ip?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
    case 'slam':splash(.9);tone(120,38,.3,.6);break
    case 'splash':splash(.9);break
+   case 'inhale':hiss(260,2400,1.35,.6,1.6);hiss(900,4200,1.3,.2,3);tone(90,210,1.3,.16,'sawtooth');break
+   case 'gulp':tone(420,85,.22,.7);tone(160,60,.2,.5,'triangle',.12);break
+   case 'chew':for(let i=0;i<3;i++)hiss(2400,600,.06,.6,1,'bandpass',i*.055);tone(150,80,.1,.4);break
+   case 'cookie':tone(120,74,.42,.4,'sawtooth');tone(127,70,.45,.35,'square',.02);tone(300,900,.14,.3,'triangle');break
+   case 'bite':hiss(3000,500,.13,.7,1);tone(520,780,.14,.2,'triangle',.08);break
+   case 'wiggle':hiss(1500,900,.04,.22);break
+   case 'crumble':hiss(3600,300,.35,.8,.7);tone(240,70,.2,.5);tone(400,1000,.2,.2,'triangle',.05);break
    case 'charged':tone(900,1700,.2,.2,'triangle');break
    case 'deny':ui('deny');break
    case 'ult':

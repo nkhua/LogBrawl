@@ -72,11 +72,12 @@ const anchors=[
  [210,627,1030,212,613,1026,214,610,1036]
 ]
 const bendy=`varying vec2 v;uniform vec4 cell;uniform vec2 left;uniform float tall;uniform float smear;uniform float smearY;uniform float bend;uniform float sway;
-uniform vec2 stretch;uniform float rot;uniform float pivot;uniform float dir;uniform vec2 at;
+uniform vec2 stretch;uniform vec4 bulge;uniform float rot;uniform float pivot;uniform float dir;uniform vec2 at;
 void main(){v=mix(cell.xy,cell.zw,uv);
  vec2 l=vec2(left.x+uv.x*left.y,uv.y*tall);float h=l.y/2.7;
  l.x+=smear*smoothstep(.2,1.5,l.x)*exp(-pow((l.y-smearY)/.55,2.));
  l.x+=bend*h*h*1.5+sway*h*h*h;
+ vec2 q=l-bulge.xy;l+=q*bulge.w*exp(-dot(q,q)/(bulge.z*bulge.z));
  l*=stretch;l.y-=pivot;float c=cos(rot),s=sin(rot);l=vec2(l.x*c+l.y*s,l.y*c-l.x*s);l.y+=pivot;
  gl_Position=projectionMatrix*viewMatrix*vec4(at.x+l.x*dir,at.y+l.y,0.,1.);}`
 const inked=`varying vec2 v;uniform sampler2D map;uniform vec4 cell;uniform vec4 flash;uniform vec4 glow;uniform float alpha;
@@ -90,7 +91,7 @@ type Look={sheet:number,f:number,x:number,y:number,dir:number,size:number,pose?:
 const grid=new T.PlaneGeometry(1,1,18,18)
 function sprite(order:number){
  const m=material(bendy,inked,{map:sheets[0],cell:new T.Vector4(),left:new T.Vector2(),tall:1,smear:0,smearY:1.6,bend:0,sway:0,
-  stretch:new T.Vector2(1,1),rot:0,pivot:0,dir:1,at:new T.Vector2(),flash:new T.Vector4(),glow:new T.Vector4(),alpha:1})
+  stretch:new T.Vector2(1,1),bulge:new T.Vector4(0,0,1,0),rot:0,pivot:0,dir:1,at:new T.Vector2(),flash:new T.Vector4(),glow:new T.Vector4(),alpha:1})
  const mesh=new T.Mesh(grid,m);mesh.renderOrder=order;mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh)
  return {
   hide(){mesh.visible=false},
@@ -103,7 +104,7 @@ function sprite(order:number){
    u.map.value=sheets[sheet];u.cell.value.set(l/1254,1-bottom/1254,r/1254,1-top/1254)
    u.left.value.set((l-anchors[sheet][f])*size,(r-l)*size);u.tall.value=(bottom-top)*size
    u.smear.value=pose?.smear??0;u.smearY.value=pose?.smearY??1.6;u.bend.value=pose?.bend??0;u.sway.value=o.sway??0
-   u.stretch.value.set(pose?.sx??1,pose?.sy??1);u.rot.value=pose?.rot??0;u.pivot.value=pose?.pivot??0
+   u.stretch.value.set(pose?.sx??1,pose?.sy??1);u.rot.value=pose?.rot??0;u.bulge.value.set(...(pose?.bulge??[0,0,1,0]));u.pivot.value=pose?.pivot??0
    u.dir.value=o.dir;u.at.value.set(o.x+(pose?.dx??0)*Math.sign(o.dir),o.y+(pose?.dy??0));u.alpha.value=alpha
    u.flash.value.set(...(o.flash??[0,0,0,0]));u.glow.value.set(...(o.glow??[0,0,0,0]))
   }
@@ -147,6 +148,16 @@ function actor(index:number){
    const facing=Math.abs(turn)<.3?.3*(Math.sign(turn)||1):turn
    pose.sx*=1-squash;pose.sy*=1+squash
    const look:Look={sheet:Number(ip),f,x,y,dir:facing,size:(swim?.012:ip?.00885:.00965)*big,pose,sway:lag}
+   if(p.belly){
+    // Rival on board: the belly jumps around while he chews.
+    const t2=84-p.belly,chew=Math.sin(t2*.62),kick=Math.max(0,Math.sin(t2*.33+1))**6,gulp=1-ease(0,10,t2)
+    Object.assign(look,{sheet:2,f:7,dir:p.dir,size:2.46/414*1.2,pose:{...pose,f:7,rot:.03*Math.sin(t2*.31),bend:0,smear:0,dx:.05*kick*Math.sin(t2*2),dy:0,pivot:0,sx:1+.05*chew+.1*gulp,sy:1-.05*chew-.08*gulp,
+     bulge:[.05+.22*kick*Math.sin(t2*.9),.98,.62,.42+.16*kick-.05*chew]}})
+   }
+   if(p.sucked>0){
+    // Stretched toward the mouth, shrinking as he goes.
+    const k=p.sucked**2;look.f=14;look.pose={...pose,f:14,pivot:1.1,smear:0,rot:-.35-.9*k+.12*Math.sin(t*40),sx:1+.45*k,sy:1-.42*k,dy:.15*k};look.size*=1-.45*k
+   }
    if(isActor){
     Object.assign(look,ultimatePose(p,e,t,big));look.dir=p.dir
    }else if(won){
@@ -168,12 +179,12 @@ function actor(index:number){
    else if(p.charge)look.glow=[1,.85,.2,Math.min(1,p.charge/34)]
    else if(p.meter>=100)look.glow=[1,.88,.25,pulse*.8]
    if(isActor)look.glow=ip?[.2,.86,1,ease(80,98,e)]:[1,.35,.6,ease(cutIn,cutIn+15,e)]
-   body.show(look)
+   if(p.eaten||p.cookie)body.hide();else body.show(look)
    const quick=p.dodge>5||p.move==='dash'&&p.t>=6&&p.t<23||p.move==='up'&&p.t<14||p.move==='heavy'&&p.t>10&&p.t<18||p.move==='dair'&&p.t>8&&p.t<24||p.move==='uair'&&p.t>3&&p.t<15||p.stun>0&&p.tumble||p.buff>0&&p.run>.9
-   if(step&&!match.freeze&&quick&&ticks%(p.buff?4:3)===0)ghost(look,p.stun?[1,1,1]:ip?blue:gold)
+   if(step&&!match.freeze&&quick&&!p.cookie&&!p.eaten&&ticks%(p.buff?4:3)===0)ghost(look,p.stun?[1,1,1]:ip?blue:gold)
    let floor=-10
    for(const [cx,r,h] of platforms)if(Math.abs(p.x-cx)<r&&p.y>=h-.01)floor=Math.max(floor,h)
-   shadow.visible=floor>=0&&!p.respawn
+   shadow.visible=floor>=0&&!p.respawn&&!p.eaten
    shadow.position.set(p.x,floor-.04,0)
    const near=Math.max(.4,1-(p.y-floor)*.11)
    shadow.scale.set(1.75*near*big,.2*near,1);(shadow.material as T.ShaderMaterial).uniforms.alpha.value=.5*near
@@ -232,6 +243,8 @@ export function react(events:Event[],match:Match){
    if(p.buff)shake=Math.max(shake,.3)
   }
   if(e.kind==='step'&&match.players[e.who].buff)shake=Math.max(shake,.17)
+  if(e.kind==='gulp'||e.kind==='cookie')shake=Math.max(shake,.6)
+  if(e.kind==='chew'||e.kind==='bite'||e.kind==='crumble')shake=Math.max(shake,.4)
   if(e.kind==='slam')shake=Math.max(shake,.4)
   if(e.kind==='bounce')shake=Math.max(shake,.3)
   if(e.kind==='ko')shake=1
@@ -239,6 +252,7 @@ export function react(events:Event[],match:Match){
  }
 }
 export function resetView(){fresh=true;shake=0;for(const g of ghosts){g.life=0;g.s.hide()}for(const l of lifts)l.alpha=0}
+const cook=(m:Match)=>m.players.find(p=>p.inhale||p.belly)
 export function draw(match:Match,clock:number,step=true,paint=true){
  const [a,b]=match.players,hero=match.players[match.actor],foe=match.players[1-match.actor]
  const e=match.ultLength-match.ultimate,ulting=match.ultimate>0
@@ -252,6 +266,10 @@ export function draw(match:Match,clock:number,step=true,paint=true){
   const close=hero.ip?1:1-ease(86,100,e),wide=Math.min(1.35,17/(right-left+4))
   goal=mix(wide,1.85,close);gx=mix((left+right)/2,hero.x,close);gy=mix((low+high)/2+1.5,hero.y+1.35,close);speed=.14
   if(hero.ip&&e>96){goal=1.4;speed=.3}
+ }else if(cook(match)){
+  const p=cook(match)!
+  if(p.belly){goal=1.75;gx=p.x;gy=p.y+1.4;speed=.13}
+  else{goal=Math.min(1.5,goal*1.12);gx=(left+right)/2}
  }else if(match.critical){
   const v=a.stun?a:b;goal=1.95;gx=v.x*.92;gy=v.y+1.1;speed=.3
  }else if(match.winner>=0&&match.winner<2&&match.outro>18){

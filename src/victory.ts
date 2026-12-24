@@ -1,19 +1,20 @@
 import {fighter,type Match,type Fighter} from './game'
 import {kit} from './characters'
 import {fit,lookOf,picture,seats,stamp} from './looks'
-import {blob,cookie,cookieFighter,football,heart,onto,speech,star,word} from './effects'
+import {blob,cookie,cookieFighter,croc,football,heart,onto,speech,star,word} from './effects'
 
 // The results screen: a scene staged by whoever won, starring the people they actually beat, on the map they beat them on.
 // Drawn at 1600 x 900. The score card covers the right-hand third.
 const tau=2*Math.PI,ink='#1b1024',floor=842
 // What the winner says to the runner-up.
 const lines:Record<string,Record<string,string>>={
- sam:{sam:'Only room for one of us.',ip:'Swim away, man.',nathan:'Didn’t hear a word of that speech.',owen:'Nice squat. Stay down there.',jovin:'Good catch. Of my shoe.',ethan:'No running? I walked.'},
- ip:{sam:'Crunchy outside, soft inside.',ip:'I always wanted seconds.',nathan:'What a smart cookie.',owen:'So much protein.',jovin:'Ate the football too.',ethan:'Lifeguard’s off duty.'},
- nathan:{sam:'AirPods out. This is on the exam.',ip:'Please swim to slide 48.',nathan:'I peer reviewed myself.',owen:'Brains over glutes. See figure 3.',jovin:'I had that throw modelled.',ethan:'Seven hours in bed, still tired?'},
- owen:{sam:'Hands out of your pockets. Arm day.',ip:'Swimming’s cardio. This is leg day.',nathan:'Do you even lift that laptop?',owen:'New personal best: me.',jovin:'Light weight, baby!',ethan:'You need a spotter, not a whistle.'},
- jovin:{sam:'We can still be friends, right?',ip:'Save me a cookie?',nathan:'Great speech! What was it about?',owen:'Thanks for the spot, big guy!',jovin:'We’d be such good friends.',ethan:'We should hang out more!'},
- ethan:{sam:'Walk, don’t brawl.',ip:'Pool’s closed.',nathan:'No laptops in the deep end.',owen:'No cannonballs. Read the sign.',jovin:'No diving for the ball.',ethan:'Who hired the other guy?'},
+ sam:{sam:'Only room for one of us.',ip:'Swim away, man.',nathan:'Didn’t hear a word of that speech.',owen:'Nice squat. Stay down there.',jovin:'Good catch. Of my shoe.',ethan:'No running? I walked.',ricky:'Heavy bag? I barely noticed.'},
+ ip:{sam:'Crunchy outside, soft inside.',ip:'I always wanted seconds.',nathan:'What a smart cookie.',owen:'So much protein.',jovin:'Ate the football too.',ethan:'Lifeguard’s off duty.',ricky:'Finally, a cheat meal.'},
+ nathan:{sam:'AirPods out. This is on the exam.',ip:'Please swim to slide 48.',nathan:'I peer reviewed myself.',owen:'Brains over glutes. See figure 3.',jovin:'I had that throw modelled.',ethan:'Seven hours in bed, still tired?',ricky:'Correlation: gym time, floor time.'},
+ owen:{sam:'Hands out of your pockets. Arm day.',ip:'Swimming’s cardio. This is leg day.',nathan:'Do you even lift that laptop?',owen:'New personal best: me.',jovin:'Light weight, baby!',ethan:'You need a spotter, not a whistle.',ricky:'You skipped legs. It showed.'},
+ jovin:{sam:'We can still be friends, right?',ip:'Save me a cookie?',nathan:'Great speech! What was it about?',owen:'Thanks for the spot, big guy!',jovin:'We’d be such good friends.',ethan:'We should hang out more!',ricky:'Spot me next time, best friend?'},
+ ethan:{sam:'Walk, don’t brawl.',ip:'Pool’s closed.',nathan:'No laptops in the deep end.',owen:'No cannonballs. Read the sign.',jovin:'No diving for the ball.',ethan:'Who hired the other guy?',ricky:'No crocs on the pool deck.'},
+ ricky:{sam:'Hands out of the pockets. We’re lifting.',ip:'Swim to the sauna, big man.',nathan:'Put that in your slides.',owen:'Same milk, better form.',jovin:'Friends don’t let friends skip push day.',ethan:'Yes, I run in Crocs.',ricky:'I only compete with myself.'},
 }
 export const quote=(winner:string,loser:string)=>lines[winner]?.[loser]??'Good game!'
 export const standing=(m:Match)=>[...m.players].sort((a,b)=>a.place-b.place)
@@ -136,6 +137,25 @@ const scenes:Record<string,{back(s:Scene):void,front(s:Scene):void}>={
     at(c,x,y);c.rotate(tilt);ring(Math.PI,tau);beaten(s,p,i%2?3:1,x,y+42*k,k*.95);at(c,x,y);c.rotate(tilt);ring(0,Math.PI)
    })
    at(c,0,0);c.beginPath();c.moveTo(0,900);for(let x=0;x<=1600;x+=40)c.lineTo(x,872+9*Math.sin(x*.016-t*2));c.lineTo(1600,900);c.closePath();c.fillStyle='#bff0ff';c.fill()
+  }},
+ // Ricky is still warming up. It rains Crocs, one of each.
+ ricky:{
+  back(s){
+   const {c,t}=s;at(c,0,0);box(c,-20,floor-6,1660,90,0,'#2a2430',6);for(let j=0;j<21;j++){c.fillStyle=j%2?'#ffffff12':'#ff523626';c.fillRect(j*80,floor,78,80)}
+   // Dumbbell rack along the mirror, lightest to heaviest.
+   box(c,20,300,1010,250,10,'#ffd9c22e',7);c.fillStyle='#ffffff26';for(const x of [120,470,800]){c.beginPath();c.moveTo(x,550);c.lineTo(x+110,300);c.lineTo(x+170,300);c.lineTo(x+60,550);c.fill()}
+   box(c,40,640,960,18,6,'#6f7388',7);for(const x of [70,520,965])box(c,x-10,650,20,floor-650,3,'#4a4d60',6)
+   for(let j=0;j<9;j++){const x=100+j*106,r=17+j*2.6;at(c,x,640-r);c.lineCap='round';for(const [w,col] of [[18,ink],[9,'#d5dae6']] as [number,string][]){c.lineWidth=w;c.strokeStyle=col;c.beginPath();c.moveTo(-26,0);c.lineTo(26,0);c.stroke()}for(const d of [-1,1]){c.beginPath();c.roundRect(d*30-9,-r,18,r*2,4);c.lineWidth=8;c.strokeStyle=ink;c.stroke();c.fillStyle='#4a4d60';c.fill()}}
+   // The heavy bag has not stopped swinging.
+   const a=.2*Math.sin(t*2.1);at(c,790,-10);c.rotate(a);for(let j=0;j<6;j++){c.beginPath();c.ellipse(0,20+j*26,7,14,0,0,tau);c.lineWidth=6;c.strokeStyle='#c9ccd8';c.stroke()}box(c,-62,176,124,300,26,'#c42a22',9);c.fillStyle='#7c1218';c.fillRect(28,190,34,272);word('OW',-4,340,46,'#ffd9c2')
+   falling(s,18,.085,j=>croc(30+j%3*8,j%2===0))
+  },
+  front(s){
+   const {c,t}=s;hero(s,'gains',0,400,640,.4)
+   for(let j=0;j<5;j++){const f=(t*.7+j/5)%1;at(c,400+(j%2?1:-1)*(120+f*70),floor-560-f*60);c.globalAlpha=1-f;blob(0,0,12+f*22);c.fillStyle='#fff';c.fill();c.lineWidth=5;c.strokeStyle='#5b4a58';c.stroke()}
+   s.rest.forEach((p,i)=>{const [x,k]=spot(s,i);shade(c,x,112*k);beaten(s,p,i%2?2:1,x,floor,k)
+    // Somebody get them some ice.
+    const high=floor-(i%2?150:262)*k;at(c,x-10*k,high-6*Math.abs(Math.sin(t*3+i)),k);c.rotate(-.18);c.beginPath();c.moveTo(-34,16);c.quadraticCurveTo(-42,-20,-8,-24);c.lineTo(-6,-38);c.lineTo(10,-38);c.lineTo(10,-24);c.quadraticCurveTo(44,-18,34,16);c.quadraticCurveTo(0,28,-34,16);c.closePath();c.lineJoin='round';c.lineWidth=11;c.strokeStyle=ink;c.stroke();c.fillStyle='#8fd8f4';c.fill();blob(-12,-4,9,7);c.fillStyle='#e8faff';c.fill();blob(12,2,10,7);c.fill()})
   }},
 }
 export function drawVictory(canvas:HTMLCanvasElement,m:Match,t:number){

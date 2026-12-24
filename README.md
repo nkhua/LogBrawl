@@ -19,17 +19,31 @@ Press **Play!** and pick your fighters. There are four slots, and each is a play
 | Action | Left hand side | Right hand side | PS5 | Xbox |
 |---|---|---|---|---|
 | Move | A / D | Left / Right | Left stick or D-pad | Left stick or D-pad |
-| Jump, again in the air | W | Up | ✕ | A |
+| Jump, again in the air | W | Up | □ or △ | X or Y |
 | Fast fall or drop | S | Down | Down | Down |
-| Attack | F | J | □ | X |
-| Dash, or recovery in the air | G | K | ○ | B |
-| Dodge, or roll with a direction | R | I | R1 / R2 / L2 | RB / RT / LT |
-| Ultimate | H | L | △ | Y |
+| Attack | F | J | ○ | B |
+| Special (see below) | G | K | ✕ | A |
+| Dodge, or roll with a direction | R | I | R2 / L2 | RT / LT |
+| Ultimate | H | L | R1 | RB |
 | Taunt | T | O | L1 | LB |
 | Quick smash | | | Right stick | Right stick |
 | Pause | Esc | Esc | Options | Menu |
 | Guide | C | C | Create | View |
 | Sound, music | M, N | M, N | | |
+
+That is the Smash-style layout. The Controls page of How to play has a button that switches to Classic: □ attack, ○ special, ✕ jump, △ ultimate, R1 / R2 / L2 dodge.
+
+Special changes with the direction you hold: nothing for the fighter's own special, sideways to dash, up in the air to recover. Off the edge of the map it is always the recovery.
+
+| Fighter | Special | |
+|---|---|---|
+| Hogarth | Bass drop | Shoves away everyone around him |
+| IP | Tidal wave | Rolls along the floor through everyone |
+| Sriracha | Hot sauce | Four quick squirts. Down + special is the firewall |
+| Tank | Chocolate milk | An arc that soaks and slows, and leaves a puddle. Down + special drinks it to heal 14% |
+| Jov1in | Spiral | A fast, flat football |
+| Efam | Rescue ring | Comes back, and can hit both ways |
+| Ricky | Dumbbell | Short range, heavy, bounces once |
 
 To pair a PS5 controller, hold **Create** and the **PS button** together until the light bar flashes, then pick it in the computer's Bluetooth settings. Use Chrome or Edge. Four is the most a browser can see. If one drops out the match pauses, and it takes its seat back when it reconnects.
 
@@ -39,22 +53,27 @@ To pair a PS5 controller, hold **Create** and the **PS button** together until t
 |---|---|---|
 | Hogarth | `sam` | All-rounder with long kicks |
 | IP | `ip` | Slow on the ground, fast in the air, hits hard |
-| Sriracha | `nathan` | Light and floaty, best recovery, Down + dash is a firewall |
+| Sriracha | `nathan` | Light and floaty, best recovery, Down + special is a firewall |
 | Tank | `owen` | Slowest and heaviest. Light hits can't stop his side attack |
-| Jov1in | `jovin` | Fastest, three jumps, throws footballs, light in both directions |
-| Ethan | `ethan` | Longest reach, slow to swing |
+| Jov1in | `jovin` | Fastest, three jumps, light in both directions |
+| Efam | `ethan` | Longest reach, slow to swing |
+| Ricky | `ricky` | Average reach, strong up close, a little heavier than most |
 
 ## Maps
 
 | Map | Layout |
 |---|---|
-| HQ - Jovin's Basement | Ping-pong table, mini fridge, TV and a hanging shelf |
-| Aldershot High School | Three bleachers up to the scoreboard, goalpost on the right |
-| Right Wingers Lot | A walk-off: no edges to fall from. You can only be launched out the sides or the top |
-| Burlington Beach | The smallest map: a pier over the lake |
-| Wendy's Lot on Plains | The widest map: one long sign and a drive-thru on each side |
-| Esso by Aldershot | Three pumps under a canopy that is a whole second floor |
+| Group Leader's Basement | Ping-pong table, mini fridge, TV and a hanging shelf |
+| Aldershot School | Three bleachers up to the scoreboard, goalpost on the right |
+| Right Winger | A walk-off: no edges to fall from. You can only be launched out the sides or the top |
+| Burlington Beach | The smallest map: a giant sandcastle in the lake. The water holds you up for a while and gives you one more jump |
+| Wendy's | The widest map: one long sign and a drive-thru on each side |
+| Gas | Three pumps under a canopy that is a whole second floor |
 | McNeill House | A double room: two loft beds, a fridge, a dresser and a shelf |
+| Mapleview Mall | Up the escalator, over the kiosk, across the food court |
+| Shawarma Big Boss | Pickle buckets to a patio umbrella to the top of the spit |
+| Train Station | Shelter, ticket machine, departures board, luggage and a lift |
+| The Sim | A golf simulator. A walk-off, like Right Winger |
 
 The signs and mascots on the maps are our own drawings, not the logos of the real places.
 
@@ -64,10 +83,10 @@ A hit that **lands** can be cut short into the next move three ticks later. A mi
 
 | String | PS5 |
 |---|---|
-| The one to learn | □ □ ↓□ ✕ □ |
-| Off a dash | ○ ✕ □ |
-| Straight up | ↓□ ✕ ↑□ ○ |
-| Finisher | □ □ →□ |
+| The one to learn | ○ ○ ↓○ □ ○ |
+| Off a dash | →✕ □ ○ |
+| Straight up | ↓○ □ ↑○ ↑✕ |
+| Finisher | ○ ○ →○ |
 
 A side attack that comes out of another hit skips its wind-up. `npm test` plays all four with every fighter and checks that the target never gets to act in between.
 
@@ -75,7 +94,7 @@ A side attack that comes out of another hit skips its wind-up. `npm test` plays 
 
 Percent cuts both ways. The higher yours is, the further every hit sends you, and the climb gets steeper past 60%. From 35% you also start hitting harder. That is rage: at 150% you deal 40% more damage and launch 16% further. Losing the stock clears it.
 
-As a guide, Hogarth's uncharged side attack from the middle of HQ knocks out another Hogarth at about 105%. If the attacker is at 150%, it knocks out at about 80%.
+As a guide, Hogarth's uncharged side attack from the middle of the basement knocks out another Hogarth at about 105%. If the attacker is at 150%, it knocks out at about 80%.
 
 ## Ultimates
 
@@ -86,7 +105,8 @@ The yellow meter fills from dealing and taking damage, slower the more people ar
 | Heartbreaker (Hogarth) | Everyone in front, up to 9 units |
 | Valedictorian (Sriracha) | Everyone within 7 units, both sides, falls asleep |
 | Friend Zone (Jov1in) | The nearest person in front, up to 7 units |
-| Seven Hours in Bed (Ethan) | The nearest person in front, up to 7 units |
+| Seven Hours in Bed (Efam) | The nearest person in front, up to 7 units |
+| Seeing Red (Ricky) | Everyone within 5.6 units, both sides, eight punches each and a slam |
 | Cookie Monster (IP) | Powers him up for 20 seconds. Press again up close to swallow someone |
 | Glute Overload (Tank) | Turns him into a bouncing hazard |
 
@@ -94,7 +114,7 @@ Someone who has been eaten comes back out as a cookie. The cookie can roll and h
 
 ## Good to know
 
-Presses are remembered for 8 ticks, so an early input still comes out. Falling close to either end of the main floor grabs the ledge. Move inward to climb, jump to leap up, or hold down or outward to let go. You get one upward recovery and one air dodge per airtime. There is a long drop under every map except Right Wingers, so keep your jump and your recovery and you can come back from nearly the bottom.
+Presses are remembered for 8 ticks, so an early input still comes out. Falling close to either end of the main floor grabs the ledge. Move inward to climb, jump to leap up, or hold down or outward to let go. You get one upward recovery and one air dodge per airtime. There is a long drop under every map except Right Winger and The Sim, so keep your jump and your recovery and you can come back from nearly the bottom.
 
 The results screen is a scene staged by the winner, with the people who were actually beaten, on the map they were beaten on. Its lines are at the top of `src/victory.ts`.
 
@@ -108,10 +128,10 @@ Add one entry to `src/stages.ts` and a painter with the same id to `art/maps.py`
 
 1. Draw a 1254 x 1254 sheet of 16 poses in the order listed at the top of `src/looks.ts`, and save it as `public/<id>-frames.webp` with a transparent background. Add a victory pose to the ultimate sheet and a cut-in.
 2. Add the crops, portrait boxes and colours to `src/looks.ts`.
-3. Add a move set to `src/moves.ts`, an entry to `roster` in `src/characters.ts`, and his scene and lines to `src/victory.ts`. The fighter then appears on the select screen.
+3. Add a move set to `src/moves.ts` (`throw` is his special), an entry to `roster` in `src/characters.ts` with a `shot` saying what the special sends out, how that looks in `shotArt` in `src/effects.ts`, and his scene and lines to `src/victory.ts`. The fighter then appears on the select screen.
 4. Add one animation clip per move to `clips` in `src/motion.ts` and trails to `arcs` in `src/effects.ts`. Until you do, the fighter borrows Hogarth's.
 
-`ult` must be one of the six kinds in `src/characters.ts`. A new kind of ultimate needs code in `runUltimate` in `src/game.ts` and in the view.
+`ult` must be one of the seven kinds in `src/characters.ts`. A new kind of ultimate needs code in `runUltimate` in `src/game.ts` and in the view.
 
 `npm test` checks that every fighter has art and that every pairing finishes a match on every map.
 
@@ -144,6 +164,6 @@ This project uses Node.js and npm. From the project folder:
 | `src/victory.ts` | The results scenes and what everyone says. |
 | `src/main.ts` | Input, match loop, pause and HUD. |
 
-Full-size source art is in `art`. The game loads the compressed copies in `public`. After changing Sam's art run `python3 art/airpods.py`, after changing Ethan's run `python3 art/ethan_hair.py` (needs `scipy` and `cairocffi`), and after changing Jovin's run `python3 art/jovin_eyes.py`: they add the AirPods, the haircut and a clean far eye.
+Full-size source art is in `art`. The game loads the compressed copies in `public`. After changing Sam's art run `python3 art/airpods.py`, after changing Efam's run `python3 art/ethan_hair.py` (needs `scipy` and `cairocffi`), and after changing Jovin's run `python3 art/jovin_eyes.py`: they add the AirPods, the haircut and a clean far eye. Ricky is built from Tank's drawings by `python3 art/ricky.py`, posed in `art/ricky_poses.py`.
 
 The game runs in a current Chrome or Edge browser with WebGL 2 enabled. This prototype supports local play for up to four and CPU matches. It has no online multiplayer yet.

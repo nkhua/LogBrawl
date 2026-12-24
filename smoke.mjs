@@ -39,7 +39,7 @@ try{
  await page.click('#options');await shows('#modal.help');await wait(500);await shot('controls');await page.click('#tunes');assert.match(await page.textContent('#tunes'),/off/);await page.click('#tunes')
  // How to play: every page, every fighter, on whichever device you like
  await page.click('#learn');await shows('#guide');assert.match(await page.textContent('#gbody'),/Attack.*Ultimate/s);await shot('guide-keys');await k.press('KeyD');await wait(80);assert.match(await page.textContent('#gbody'),/Create.*Options/s);await shot('guide-ps5')
- await k.press('KeyS');for(const n of ['IP','Sriracha','Tank','Jov1in','Ethan','Hogarth']){await k.press('KeyD');await wait(60);assert.match(await page.textContent('.hero h2'),new RegExp(n))}await wait(400);await shot('guide-moves');await k.press('KeyS');await wait(80);assert.match(await page.textContent('#gbody'),/Follow-ups.*PS5 controller/s);await shot('guide-combos')
+ await k.press('KeyS');for(const n of ['IP','Sriracha','Tank','Jov1in','Efam','Ricky','Hogarth']){await k.press('KeyD');await wait(60);assert.match(await page.textContent('.hero h2'),new RegExp(n))}await wait(400);await shot('guide-moves');await k.press('KeyS');await wait(80);assert.match(await page.textContent('#gbody'),/Follow-ups.*PS5 controller/s);await shot('guide-combos')
  await k.press('Escape');assert.equal(await page.isVisible('#guide'),false);assert.ok(await page.isVisible('#modal'));await page.click('#resume');pass('one Play button, everything else behind the cog, and a full guide')
  // Two people on one keyboard. F starts, so that half of the keyboard is Player 1.
  const card=(i,q)=>page.locator('#slot'+i+' '+q).textContent(),cards=()=>page.evaluate(()=>[...document.querySelectorAll('.card')].map(c=>['human','cpu','off'].find(k=>c.classList.contains(k))))
@@ -53,7 +53,7 @@ try{
  await shows('#stages');await page.waitForFunction(()=>[...document.querySelectorAll('[data-map]')].every(i=>i.style.backgroundImage),null,{timeout:60000});await wait(500);await shot('map-1')
  const dark=await page.evaluate(async()=>{const im=new Image();im.src=document.querySelector('[data-map=beach]').style.backgroundImage.slice(5,-2);await im.decode();const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,0,0,im.width,im.height/3,0,0,1,1);return g.getImageData(0,0,1,1).data[2]<120})
  assert.equal(dark,false,'map thumbnail is missing its background')
- for(const i of [2,3,4,5,6,7]){await k.press('KeyD');await wait(700);await shot('map-'+i)}
+ for(const i of [2,3,4,5,6,7,8,9,10,11]){await k.press('KeyD');await wait(700);await shot('map-'+i)}
  await k.press('KeyG');await shows('#fighters');assert.ok(await page.isVisible('#go'));await k.press('KeyG');await k.press('KeyG');await shows('#home');pass('backing out of every screen')
  await k.press('KeyF');await k.press('KeyJ');await k.press('KeyF');await k.press('KeyJ');await k.press('KeyF');await shows('#stages');await k.press('KeyA');await k.press('KeyF')
  pass('menus work without a mouse')
@@ -137,20 +137,20 @@ try{
  while(!/Sriracha/.test(await card(0,'h2')))await press(0,15);while(!/Tank/.test(await card(1,'h2'))){await stick(1,1);await wait(60);await stick(1,0);await wait(60)}await shot('pads-select')
  await press(0,0);await press(1,0);await press(1,0);await shows('#stages');await wait(300);await press(1,0);await begun()
  assert.deepEqual(await page.evaluate(()=>window.match.players.map(p=>p.id)),['nathan','owen'])
- await wait(300);await stick(0,1);await wait(350);await stick(0,0);assert.ok((await me()).x>-2.3);await press(0,0);assert.ok((await me()).y>0||(await me()).move==='');await wait(900)
- await prime('m.players.forEach((p,i)=>Object.assign(p,{x:i?.65:-.65,y:0,vx:0,vy:0,damage:0,stun:0}))');await wait(40);await press(0,2);await until(()=>window.match.players[1].damage>0);assert.ok(await page.evaluate(()=>window.rumbles.some(r=>r[0]===1)));pass('pads fight and rumble')
+ await wait(300);await stick(0,1);await wait(350);await stick(0,0);assert.ok((await me()).x>-2.3);await press(0,2);assert.ok((await me()).y>0||(await me()).move==='');await wait(900)
+ await prime('m.players.forEach((p,i)=>Object.assign(p,{x:i?.65:-.65,y:0,vx:0,vy:0,damage:0,stun:0}))');await wait(40);await press(0,1);await until(()=>window.match.players[1].damage>0);assert.ok(await page.evaluate(()=>window.rumbles.some(r=>r[0]===1)));pass('pads fight and rumble')
  // Spare pads and the keyboard stay out of a two-pad match.
  const before=await page.evaluate(()=>window.match.players.map(p=>p.taunt+p.move));await prime('m.players.forEach((p,i)=>Object.assign(p,{x:i?5:-5,y:0,vx:0,stun:0,move:"",t:0}))');await wait(400);await press(2,0);await k.press('KeyW');assert.ok(await page.evaluate(()=>window.match.players.every(p=>p.ground)));void before;pass('everyone only controls their own fighter')
  // Pull the plug on Player 1: the game waits, and Player 2 never swaps bodies.
  await page.evaluate(()=>{pads[0].on=false});await shows('#modal.pause');assert.match(await page.textContent('#toast'),/P1.*disconnected/);await wait(500);await shot('pads-lost')
  await page.evaluate(()=>{pads[0].on=true});await wait(150);assert.match(await page.textContent('#toast'),/reconnected/);await press(0,9);assert.equal(await page.isVisible('#modal'),false);await press(1,9);assert.ok(await page.isVisible('#modal'));await wait(500);await press(1,1);assert.equal(await page.isVisible('#modal'),false);pass('unplug, reconnect, Options pauses and resumes')
- // Every new ultimate, by pressing triangle
- for(const [first,second,name] of [['nathan','sam','Sriracha'],['owen','ip','Tank'],['jovin','ethan','Jov1in'],['ethan','jovin','Ethan']]){
+ // Every new ultimate, by pressing R1
+ for(const [first,second,name] of [['nathan','sam','Sriracha'],['owen','ip','Tank'],['jovin','ethan','Jov1in'],['ethan','jovin','Efam'],['ricky','owen','Ricky']]){
   await page.evaluate(([a,b])=>{window.prime=m=>{m.players.forEach((p,i)=>Object.assign(p,{id:i?b:a,x:i?2.4:-2.4,y:0,vx:0,vy:0,meter:i?0:100,damage:20,stun:0,move:'',guard:0,locked:0,lockKind:'',bounce:0,stocks:3,respawn:0,hang:0,climb:0,dodge:0,defense:0,ground:true,taunt:0}));m.freeze=0;m.balls=[]}},[first,second])
-  await wait(150);await press(0,3);await page.waitForSelector('#arena[data-ultimate="'+name+'"]');await wait(480);await shot('ult-'+name+'-1')
+  await wait(150);await press(0,5);await page.waitForSelector('#arena[data-ultimate="'+name+'"]');await wait(480);await shot('ult-'+name+'-1')
   await until(()=>window.match.ultLength-window.match.ultimate>118||!window.match.ultimate);await shot('ult-'+name+'-2');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});await wait(350);await shot('ult-'+name+'-3')
  }
- assert.equal(await page.evaluate(()=>window.match.players[1].lockKind),'slap');pass('all four new ultimates')
+ assert.ok(await page.evaluate(()=>window.match.players[1].damage)>=56);pass('all five other ultimates')
  await prime('m.freeze=0;Object.assign(m.players[1],{id:"sam",locked:0,lockKind:"",x:.6,y:0,vx:0,vy:0,damage:210,stocks:1,stun:0,guard:0});Object.assign(m.players[0],{id:"nathan",x:-1,y:0,vx:0,vy:0,move:"",stun:0})')
  await wait(60);await stick(0,0,0,1,0);await until(()=>window.match.critical>0);await stick(0,0);await until(()=>window.match.winner===0);pass('right-stick smash takes the match')
  await shows('#modal.end');await wait(700);await shot('results-new');await press(0,13);await press(0,0);await shows('#fighters')
@@ -160,7 +160,7 @@ try{
  assert.equal(await page.locator('.plate').count(),4);assert.deepEqual(await page.locator('.tag').allTextContents(),['P1','P2','P3','CPU'])
  // Everyone falls asleep at once
  await prime('m.freeze=0;m.balls=[];m.players.forEach((p,i)=>Object.assign(p,{id:["nathan","sam","ip","ethan"][i],x:[-3,-1,1.2,3.4][i],y:0,vx:0,vy:0,ground:true,meter:i?0:100,move:"",stun:0,stop:0,guard:0,respawn:0,hang:0,climb:0,dodge:0,locked:0,bounce:0,defense:0,taunt:0}))')
- await wait(120);await press(0,3);await page.waitForSelector('#arena[data-ultimate="Sriracha"]');await until(()=>window.match.ultLength-window.match.ultimate>140||!window.match.ultimate);await shot('four-speech');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});assert.equal(await page.evaluate(()=>window.match.players.filter(p=>p.locked).length),3)
+ await wait(120);await press(0,5);await page.waitForSelector('#arena[data-ultimate="Sriracha"]');await until(()=>window.match.ultLength-window.match.ultimate>140||!window.match.ultimate);await shot('four-speech');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});assert.equal(await page.evaluate(()=>window.match.players.filter(p=>p.locked).length),3)
  // Knock three out in turn; the match only ends with the last
  for(const n of [3,2,1]){await prime('m.freeze=0;Object.assign(m.players['+n+'],{x:40,y:0,vx:0,stocks:1,locked:0,respawn:0,by:0,byTime:99,eaten:0})');await wait(500);if(n>1){assert.equal(await page.evaluate(()=>window.match.winner),-1);await shot('four-out-'+n)}}
  await shows('#modal.end');await wait(1500);assert.match(await page.textContent('.stats'),/1st.*2nd.*3rd.*4th/);await shot('four-results');pass('four-way fight, one at a time, down to a winner')

@@ -8,6 +8,8 @@ export const newBrain=()=>({chain:'',go:false,wait:0,seen:0,x:0,down:false,up:fa
 const skill=[[30,.34,.05,.25],[17,.5,.22,.55],[9,.72,.5,.85]]
 const sign=Math.sign,abs=Math.abs
 
+// How far away each special is worth using.
+const range={bass:[0,2.2],wave:[2,7],sauce:[1.4,3.8],milk:[1.8,6.2],football:[2.4,7.5],ring:[2.2,5.6],dumbbell:[1.6,5]}
 // In the air under, over or beside someone who can't act yet.
 function chase(p:Fighter,face:number,gap:number,dy:number):Input{
  const x=gap>.4?face:0,near=gap<1.5
@@ -35,7 +37,7 @@ export function think(m:Match,i:number,level:Level):Input{
  q=m.foes(p).find(o=>o.bounce&&abs(o.x-p.x)<4)??q
  if(p.locked)return {x:0,hit:m.random()<.02+level*.035}
  if(p.bounce)return {x:sign(q.x-p.x)}
- if(p.defense)return none
+ if(p.defense||p.chug)return none
  if(p.respawn)return {x:0,jump:p.respawn<100}
  if(p.hang||!p.ground&&(abs(p.x)>m.edge||p.y<-.1))return recover(p,m.edge,level)
  const dx=q.x-p.x,gap=abs(dx),dy=q.y-p.y,face=sign(dx)||1
@@ -65,8 +67,8 @@ export function think(m:Match,i:number,level:Level):Input{
   const run=abs(p.x-face*1.5)>m.edge-1?face:-face
   return {x:gap<4?run:0,dodge:gap<2.3&&m.random()<evade*.25,jump:gap<2.6&&dy<-.5&&m.random()<.04}
  }
- // Dodge, jump or block an incoming football.
- const ball=m.balls.find(o=>o.owner!==i&&(p.x-o.x)*o.vx>0&&abs(p.x-o.x)<3&&abs(p.y+1.2-o.y)<1.2)
+ // Dodge, jump or block whatever has been thrown.
+ const ball=m.balls.find(o=>o.owner!==i&&o.kind!=='puddle'&&(p.x-o.x)*o.vx>0&&abs(p.x-o.x)<3&&abs(p.y+1.2-o.y)<1.2)
  if(ball&&!b.seen){b.seen=20;if(m.random()<evade+.15)return kit(p).firewall&&!p.defenseWait?{x:0,down:true,special:true}:m.random()<.5?{x:0,jump:true}:{x:0,dodge:true}}
  if(b.seen)b.seen--
  // React once to each swing instead of rerolling every tick.
@@ -105,7 +107,10 @@ export function think(m:Match,i:number,level:Level):Input{
   return p.ground?{x:gap>.5?face:0,jump:true,up:true}:{x:face,up:true,hit:true}
  }
  if(!p.ground&&gap<.9&&dy<-1&&dy>-4&&abs(p.x+p.vx*.5)<m.edge-1&&m.random()<swing*.6)return {x:0,down:true,hit:true}
- if(kit(p).moves.throw&&p.ground&&abs(dy)<.9&&gap>2.3&&gap<7&&m.random()<swing*.6){b.x=0;return {x:0,hit:true}}
+ // His own special, from wherever it reaches. Tank drinks his when there is room.
+ const {shot,chug}=kit(p),[from,to]=range[shot.kind]
+ if(!p.shotWait&&(p.ground||abs(p.x)<m.edge-2)&&abs(dy)<(shot.kind==='milk'||shot.kind==='dumbbell'?1.8:.9)&&gap>from&&gap<to&&m.random()<swing*.45){b.x=0;return {x:0,special:true}}
+ if(chug&&!p.chugWait&&p.ground&&p.damage>35&&m.foes(p).every(o=>abs(o.x-p.x)>5.5||o.stun>30||o.locked>70)&&m.random()<.35)return {x:0,down:true,special:true}
  if(p.ground&&abs(dy)<.8&&gap>2.2&&gap<4.6&&abs(p.x+face*3.2)<m.edge-.6&&m.random()<swing*.42)return {x:face,special:true}
  // Easier opponents hesitate and sometimes back off.
  b.x=near?m.random()<.4?-face:0:m.random()<.14-level*.05?0:face

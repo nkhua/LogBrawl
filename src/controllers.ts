@@ -8,6 +8,17 @@ export type PadLike={
  index:number,id:string,mapping:string,connected:boolean
  axes:readonly number[],buttons:readonly {pressed:boolean,value:number}[]
 }
+// Two ways to hold it. Smash puts attack on the right face button, specials on the bottom one and jumps on the other two.
+// Classic is the game's first layout.
+export type Role='jump'|'attack'|'special'|'ult'|'dodge'|'taunt'
+export type Layout='smash'|'classic'
+export const layouts:Record<Layout,Record<Role,Button[]>>={
+ smash:{attack:['east'],special:['south'],jump:['north','west'],dodge:['r2','l2'],ult:['r1'],taunt:['l1']},
+ classic:{attack:['west'],special:['east'],jump:['south'],dodge:['r1','r2','l2'],ult:['north'],taunt:['l1']}}
+let chosen:Layout='smash'
+try{if(localStorage.getItem('logbrawl-pad')==='classic')chosen='classic'}catch{/* private mode, or no browser at all */}
+export const layout=()=>chosen
+export function setLayout(to:Layout){chosen=to;try{localStorage.setItem('logbrawl-pad',to)}catch{/* private mode */}}
 const standard:Button[]=['south','east','west','north','l1','r1','l2','r2','share','start']
 // Order Sony pads report in browsers that don't remap them, such as Firefox before version 152.
 const sonyRaw:Button[]=['west','south','east','north','l1','r1','l2','r2','share','start']
@@ -28,6 +39,10 @@ const glyphs:Record<Kind,Record<'south'|'east'|'west'|'north'|'start'|'share',st
  other:{south:'A',east:'B',west:'X',north:'Y',start:'Start',share:'Select'}
 }
 export const glyph=(kind:Kind,button:keyof typeof glyphs.ps)=>glyphs[kind][button]
+const shoulders:Record<Kind,Partial<Record<Button,string>>>={ps:{l1:'L1',r1:'R1',l2:'L2',r2:'R2'},xbox:{l1:'LB',r1:'RB',l2:'LT',r2:'RT'},other:{l1:'LB',r1:'RB',l2:'LT',r2:'RT'}}
+export const label=(kind:Kind,b:Button)=>shoulders[kind][b]??glyph(kind,b as 'south')
+// What to press for something, on the pad in hand.
+export const roleGlyph=(kind:Kind,role:Role)=>label(kind,layouts[chosen][role][0])
 
 export function buttonsOf(pad:PadLike){
  const on=new Set<Button>(),down=(i:number)=>!!pad.buttons[i]&&(pad.buttons[i].pressed||pad.buttons[i].value>.35)
@@ -109,11 +124,11 @@ export class Controllers{
  // What a fighter does this tick.
  input(i:number):Input{
   const s=this.seats[i];if(!s)return {x:0}
-  const pad=Number(this.held(i,'right'))-Number(this.held(i,'left')),flicked=s.flick===9,aim=s.flick>0
+  const on=layouts[chosen],pad=Number(this.held(i,'right'))-Number(this.held(i,'left')),flicked=s.flick===9,aim=s.flick>0
   // A light tilt walks, a full push runs.
   return {x:aim?s.cx:pad||s.x*(s.tilt<.62?.55:1),up:this.held(i,'up')||s.y<0||aim&&s.cy<0,down:this.held(i,'down')||s.y>0||aim&&s.cy>0,
-   hold:this.held(i,'west')||!!s.cx,jump:this.pressed(i,'south'),hit:this.pressed(i,'west')||flicked,special:this.pressed(i,'east'),
-   ult:this.pressed(i,'north'),dodge:this.pressed(i,'l2','r1','r2'),taunt:this.pressed(i,'l1')}
+   hold:on.attack.some(b=>this.held(i,b))||!!s.cx,jump:this.pressed(i,...on.jump),hit:this.pressed(i,...on.attack)||flicked,special:this.pressed(i,...on.special),
+   ult:this.pressed(i,...on.ult),dodge:this.pressed(i,...on.dodge),taunt:this.pressed(i,...on.taunt)}
  }
  // Menu direction from the d-pad or stick, repeating while held.
  nav(i:number):[number,number]{

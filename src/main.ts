@@ -1,5 +1,5 @@
 import {Match,reach,rage,rageDamage,cutIn,matchTicks,outroTicks,speechTicks,bounceTicks,type Event,type Input,type Setup} from './game'
-import {Controllers,glyph,rumble,type Button,type PadEvent} from './controllers'
+import {Controllers,roleGlyph,rumble,type Button,type PadEvent,type Role} from './controllers'
 import {kit} from './characters'
 import {stages} from './stages'
 import {headStyle,lookOf,seats} from './looks'
@@ -60,7 +60,10 @@ function start(){
  el('hud').dataset.n=String(match.players.length)
  el('hud').innerHTML=match.players.map(p=>'<div class="plate" style="'+paint(p.slot)+'"><u style="'+headStyle(p.id)+'"></u><u class="ouch" style="'+headStyle(p.id,true)+'"></u><b></b><q hidden></q><h4 style="font-size:'+Math.min(1,4.7/nameOf(p).length).toFixed(2)+'em">'+nameOf(p)+'</h4><small></small><i><em></em></i><span hidden></span></div>').join('')
  const first=cast.findIndex(e=>e.device),k=kindFor(first)
- el('hint').innerHTML=started||first<0?'':k?'<b>'+tagOf(first)+'</b> <kbd>'+glyph(k,'south')+'</kbd> Jump <kbd>'+glyph(k,'west')+'</kbd> Attack <kbd>'+glyph(k,'east')+'</kbd> Dash <kbd>'+(k==='ps'?'R1':'RB')+'</kbd> Dodge <kbd>'+glyph(k,'north')+'</kbd> Ult':'<b>'+tagOf(first)+'</b> '+(cast[first].device==='k1'?'Move <kbd>←</kbd><kbd>→</kbd> Jump <kbd>↑</kbd> Attack <kbd>J</kbd> Dash <kbd>K</kbd> Dodge <kbd>I</kbd> Ult <kbd>L</kbd>':'Move <kbd>A</kbd><kbd>D</kbd> Jump <kbd>W</kbd> Attack <kbd>F</kbd> Dash <kbd>G</kbd> Dodge <kbd>R</kbd> Ult <kbd>H</kbd>')
+ const say=(list:[string,Role][],cap:(r:Role)=>string)=>list.map(([w,r])=>'<kbd>'+cap(r)+'</kbd> '+w).join(' ')
+ const all:[string,Role][]=[['Jump','jump'],['Attack','attack'],['Special','special'],['Dodge','dodge'],['Ult','ult']],right=cast[first]?.device==='k1'
+ const caps:Record<string,string>=right?{jump:'↑',attack:'J',special:'K',dodge:'I',ult:'L'}:{jump:'W',attack:'F',special:'G',dodge:'R',ult:'H'}
+ el('hint').innerHTML=started||first<0?'':'<b>'+tagOf(first)+'</b> '+(k?say(all,r=>roleGlyph(k,r)):(right?'<kbd>←</kbd><kbd>→</kbd> Move ':'<kbd>A</kbd><kbd>D</kbd> Move ')+say(all,r=>caps[r]))
  started=true;held.clear();song(null);song(match.stage.music);duck(false)
  resume();ui('ok');advance()
 }
@@ -171,7 +174,7 @@ function padMenu(){
  for(let i=0;i<controllers.seats.length;i++){
   if(!controllers.kind(i))continue
   const [dx,dy]=controllers.nav(i),hit=(...b:Button[])=>controllers.pressed(i,...b)
-  if(guide.open){const g=dx<0?'left':dx>0?'right':dy<0?'up':dy>0?'down':hit('l1','l2')?'prev':hit('r1','r2')?'next':hit('east','start','share')?'back':'';if(g)guide.act(g);continue}
+  if(guide.open){const g=dx<0?'left':dx>0?'right':dy<0?'up':dy>0?'down':hit('l1','l2')?'prev':hit('r1','r2')?'next':hit('east','start','share')?'back':hit('north')?'alt':'';if(g)guide.act(g);continue}
   if(hit('share')&&(modal.hidden||!modal.classList.contains('end'))){learn('p'+i as Device);continue}
   const act:Act|''=dx<0?'left':dx>0?'right':dy<0?'up':dy>0?'down':hit('south')?'ok':hit('start')?'start':hit('east')?'back':hit('north')?'alt':hit('west')?'level':''
   if(act){reader='p'+i as Device;if(modal.hidden)menu.act(act,reader);else panelAct(act)}
@@ -260,7 +263,7 @@ function hud(){
   if(small.innerHTML!==heads)small.innerHTML=heads
   plate.querySelector('em')!.style.width=(p.cookie?p.cookie/4.2:p.locked?Math.min(100,p.locked/speechTicks*100):p.bounce?p.bounce/bounceTicks*100:p.buff?p.buff/12:p.meter)+'%'
   plate.classList.toggle('full',p.meter>=100||!!p.buff||!!p.bounce)
-  const key=kindFor(i)?glyph(kindFor(i)!,'north'):cast[i]?.device==='k1'?'L':'H'
+  const key=kindFor(i)?roleGlyph(kindFor(i)!,'ult'):cast[i]?.device==='k1'?'L':'H'
   const text=p.locked?(p.lockKind==='speech'?'Asleep':'Stunned')+' '+Math.ceil(p.locked/60)+'s · mash!':p.bounce?'Bouncing '+Math.ceil(p.bounce/60)+'s':p.defense?'Firewall':p.cookie?'Mash to break free!':p.eaten?'Eaten!':p.buff?'🍪 '+Math.ceil(p.buff/60)+'s'+(p.ate?'':' · '+(human?'['+key+'] eat':'hungry')):p.meter>=100?reach[kit(p).ult]&&!match.inReach(p)[1].length?'Ultimate · too far':'Ultimate '+(human?'['+key+']':'ready'):plate.classList.contains('deny')?'Not ready':''
   set(label,text);label.hidden=!text
   const tag=el('tags').children[i] as HTMLElement

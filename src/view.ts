@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cutIn,chewTicks,maxFighters,rage,reach,type Match,type Fighter,type Event} from './game'
+import {cutIn,chewTicks,maxFighters,rage,reach,snapAt,blowsAt,type Match,type Fighter,type Event} from './game'
 import {poseFor,sleepStage,ease,mix,type Pose} from './motion'
 import {drawEffects} from './effects'
 import {eats,wet,kit,type Ult} from './characters'
@@ -136,7 +136,7 @@ const still:Pose={f:0,rot:0,sx:1,sy:1,bend:0,smear:0,dx:0,dy:0,pivot:0,smearY:1.
 // Backdrop colours for each ultimate, inner then outer, and its outline glow.
 const staging:Record<Ult,[number,number,[number,number,number]]>={
  crowd:[0xff86b8,0x8d1259,[1,.35,.6]],cookie:[0x35d6ff,0x07235c,[.2,.86,1]],speech:[0xffd98a,0x2a2f86,[1,.86,.35]],
- bounce:[0x4df0cd,0x06443f,[.3,1,.8]],friend:[0xffe45c,0x1d5a2b,[1,.9,.3]],bed:[0xd9a6ff,0x3a1466,[.85,.5,1]]}
+ bounce:[0x4df0cd,0x06443f,[.3,1,.8]],friend:[0xffe45c,0x1d5a2b,[1,.9,.3]],bed:[0xd9a6ff,0x3a1466,[.85,.5,1]],rage:[0xff7a3a,0x3d0408,[1,.3,.1]]}
 function actor(index:number){
  const body=sprite(5),gadget=sprite(5.5)
  const shadow=quad(material(flat,'varying vec2 v;uniform float alpha;void main(){float d=length(v-.5)*2.;gl_FragColor=vec4(.12,.05,.13,1.)*alpha*smoothstep(1.,.72,d);}',{alpha:.5}),3)
@@ -180,7 +180,8 @@ function actor(index:number){
     const k=p.sucked**2;look.f=14;look.pose={...pose,f:14,pivot:1.1,smear:0,rot:-.35-.9*k+.12*Math.sin(t*40),sx:1+.45*k,sy:1-.42*k,dy:.55*k};look.size*=1-.45*k
    }
    if(isActor){
-    Object.assign(look,ultimatePose(p,e,t,big,match.ultLength));look.dir=p.dir
+    look.dir=p.dir;Object.assign(look,kit(p).ult==='rage'?fury(match,p,e,t,big):ultimatePose(p,e,t,big,match.ultLength))
+    if(step&&kit(p).ult==='rage'&&e>blowsAt[0]-4&&e<166)ghost(look,[1,.25,.1])
    }else if(won){
     const beat=Math.abs(Math.sin(t*5))
     Object.assign(look,{sheet:art.win.sheet,f:art.win.f,size:tall*big*fit(art.win.sheet,art.win.f,1)*(art.win.scale??1),pose:{...pose,f:0,rot:0,bend:0,smear:0,dx:0,dy:art.win.bounce*beat,sx:1.03-.05*beat,sy:.97+.05*beat,pivot:0}})
@@ -207,10 +208,12 @@ function actor(index:number){
    if(target&&scene==='crowd'&&e>=106){
     look.f=14;look.pose={...pose,f:14,pivot:1,rot:-.3+.22*Math.sin(t*50),dy:.18*Math.abs(Math.sin(t*31))}
    }
+   if(target&&scene==='rage'&&e>=blowsAt[0]-1){const n=Math.floor((e-blowsAt[0])/7);look.f=14;look.pose={...pose,f:14,pivot:1.1,rot:(n%2?.34:-.34)+.14*Math.sin(t*60),dx:.14*Math.sin(t*47),dy:.12*Math.abs(Math.sin(t*31))}}
    // Hitstop: the victim rattles in place while everything else holds.
    const held=Math.max(match.freeze,p.stop)
    if(held&&p.stun)look.x+=(held&2?1:-1)*(.03+.008*held)
    if(p.guard&&match.winner<0&&!p.hang&&!p.climb&&p.guard<=100)look.alpha=.72+.28*Math.sin(t*26)
+   if(p.slow)look.flash=[.36,.2,.12,.3*Math.min(1,p.slow/20)]
    if(p.dodge)look.flash=[.75,.95,1,p.dodge>5?.45:.1]
    if(p.charge)look.flash=[1,.95,.6,(p.charge/54)*(.35+.35*Math.sin(t*44))]
    if(flash>.06)look.flash=[1,1,1,Math.min(1,flash)]
@@ -238,6 +241,27 @@ function actor(index:number){
    shadow.scale.set(1.75*near*big,.2*near,1);(shadow.material as T.ShaderMaterial).uniforms.alpha.value=.5*near
   }
  }
+}
+// Trembling, then red, then everywhere at once, then a landing that throws everybody.
+function fury(match:Match,p:Fighter,e:number,t:number,big:number):Partial<Shot>{
+ const unit=unitOf(p.id)*big,hot=e>cutIn+16
+ if(e<snapAt){
+  const k=ease(cutIn,snapAt,e),shake=Math.sin(t*88)*.055*k
+  return {sheet:hot?'rage':'ricky',f:1,size:unit*(1+.12*k),pose:{...still,dx:shake,sy:.98-.1*k+.02*Math.sin(t*50)*k,sx:1+.08*k,bend:-.06*k},flash:[1,.12,.05,hot?.18*Math.abs(Math.sin(t*20)):.35*k]}
+ }
+ if(e<blowsAt[0]-3){
+  const k=ease(snapAt,snapAt+4,e)*(1-ease(snapAt+4,blowsAt[0],e))
+  return {sheet:'rage',f:3,size:unit*1.3,pose:{...still,dy:.55*k,sx:1+.14*k,sy:1+.1*k,rot:.03*Math.sin(t*60)}}
+ }
+ const last=blowsAt[blowsAt.length-1]
+ if(e<last+6){
+  // In front of someone new for every punch, from alternating sides.
+  const n=Math.max(0,blowsAt.filter(b=>e>=b-3).length-1),q=match.players[match.targets[n%match.targets.length]]??p,side=n%2?1:-1,f=[13,10,12,4][n%4],land=ease(blowsAt[n]-3,blowsAt[n],e)*(1-ease(blowsAt[n]+1,blowsAt[n]+5,e))
+  return {sheet:'rage',f,x:q.x+side*(1.75-.35*land),y:q.y,dir:-side,size:unit*1.24,pose:{...still,f,rot:.1*land,sx:1+.16*land,sy:1-.06*land,smear:.7*land,smearY:1.7,dy:n%3===2?.25*land:0}}
+ }
+ // Back to where he started, up, and down hard.
+ const u=ease(last+6,match.ultLength,e),up=Math.sin(Math.min(1,u*1.05)*Math.PI)
+ return {sheet:'rage',f:u<.55?15:1,size:unit*1.3,pose:{...still,dy:2.4*up,sx:1+.12*ease(.92,1,u),sy:1-.14*ease(.92,1,u)}}
 }
 function ultimatePose(p:Fighter,e:number,t:number,big:number,length:number):Partial<Shot>{
  const ult=kit(p).ult,u=(e-cutIn)/(length-cutIn),tall=lookOf(p).tall*big
@@ -334,6 +358,10 @@ export function react(events:Event[],match:Match){
   if(e.kind==='chew'||e.kind==='bite'||e.kind==='crumble')shake=Math.max(shake,.4)
   if(e.kind==='shield'||e.kind==='boing')shake=Math.max(shake,.32)
   if(e.kind==='slap'||e.kind==='overload')shake=Math.max(shake,.7)
+  if(e.kind==='pummel'){actors[e.who].hit(8);shake=Math.max(shake,.5)}
+  if(e.kind==='snap'||e.kind==='quake')shake=1
+  if(e.kind==='throw'&&e.move==='bass')shake=Math.max(shake,.34)
+  if(e.kind==='clank')shake=Math.max(shake,.22)
   if(e.kind==='slam')shake=Math.max(shake,.4)
   if(e.kind==='bounce')shake=Math.max(shake,.3)
   if(e.kind==='ko')shake=1
@@ -364,7 +392,7 @@ export function draw(match:Match,clock:number,step=true,paint=true){
  if(match.stage.open)gy=Math.max(gy,5.625/goal-4.8)
  if(ulting){
   const ult=kit(hero).ult,u=(e-cutIn)/(match.ultLength-cutIn)
-  const close=ult==='crowd'?1-ease(86,100,e):ult==='speech'?1-ease(.28,.42,u):ult==='friend'?1-ease(.44,.6,u):ult==='bed'?1-ease(.54,.68,u):1,wide=Math.min(1.35,17/(right-left+4))
+  const close=ult==='crowd'?1-ease(86,100,e):ult==='speech'?1-ease(.28,.42,u):ult==='friend'?1-ease(.44,.6,u):ult==='bed'?1-ease(.54,.68,u):ult==='rage'?1-ease(snapAt-2,snapAt+9,e):1,wide=Math.min(1.35,17/(right-left+4))
   goal=mix(wide,1.85,close);gx=mix((left+right)/2,hero.x,close);gy=mix((low+high)/2+1.5,hero.y+1.35,close);speed=.14
   if(ult==='cookie'&&e>96||ult==='bounce'&&u>.76){goal=1.4;speed=.3}
   // Leave headroom for speech bubbles and the rep counter.

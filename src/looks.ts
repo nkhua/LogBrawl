@@ -24,6 +24,9 @@ for(const [key,file] of [['tech','ult-tech-gym'],['friends','ult-friends'],['pro
  const [width,height]=atlasSizes[file]??[1254,1254]
  atlases[key]={file,width,height,frames:newFrames[file]}
 }
+// Ricky has bigger hair, so a bigger sheet. The furious copy of it lines up pose for pose.
+atlases.ricky={file:'ricky-frames',width:1400,height:1400,frames:newFrames.ricky};atlases.rage={...atlases.ricky,file:'ricky-rage'}
+atlases.gains={file:'ricky-extras',width:1260,height:880,frames:newFrames['ricky-extras']}
 // Stage units per pixel that make a frame stand this tall.
 export const fit=(sheet:string,f:number,tall:number)=>{const [,,top,base]=atlases[sheet].frames[f];return tall/(base-top)}
 
@@ -61,6 +64,9 @@ export const looks:Record<string,Look>={
  ethan:{tall:2.57,head:[95,0,128],hurt:[658,950,124],win:{sheet:'ethan',f:15,bounce:.16},taunt:{sheet:'friends',f:7,scale:.77},sleep:['sleep-newcomers',8],
   introY:.3,introFlip:1,cutin:{sheet:'ethan',f:10},
   theme:{main:'#c878ff',light:'#f6e2ff',deep:'#d92b3a'},panel:'#a04fe0',cookie:{hair:'#6b4a30',shine:'#a07a4c',shoe:'#c9c4d6',curls:[],bowl:true}},
+ ricky:{tall:2.68,head:[108,20,126],hurt:[744,1090,124],win:{sheet:'gains',f:0,bounce:.08},taunt:{sheet:'gains',f:0},sleep:['gains',1],
+  introY:.3,introFlip:-1,cutin:{sheet:'rage',f:10},
+  theme:{main:'#ff5236',light:'#ffd9c2',deep:'#8a1020'},panel:'#e2452f',cookie:{hair:'#2b1a18',shine:'#5e3a2a',shoe:'#8a4adc',curls:curly}},
 }
 // Seat colours, used for outlines, plates, tags and the select screen. P1 to P4.
 export const seats=[{main:'#ff3d52',deep:'#b90f34',rim:[1,.27,.27]},{main:'#22b8ff',deep:'#0768b4',rim:[.16,.62,1]},{main:'#ffc62b',deep:'#c96f00',rim:[1,.78,.12]},{main:'#4fdc5f',deep:'#13823a',rim:[.3,.95,.38]}] as {main:string,deep:string,rim:[number,number,number]}[]
@@ -73,8 +79,8 @@ export function picture(file:string){
  return im
 }
 export function headStyle(id:string,hurt=false){
- const [x,y,s]=hurt?looks[id].hurt:looks[id].head,k=1254-s
- return `background-image:url(./${atlases[id].file}.webp);background-size:${1254/s*100}%;background-position:${x/k*100}% ${y/k*100}%`
+ const [x,y,s]=hurt?looks[id].hurt:looks[id].head,{file,width:w,height:h}=atlases[id]
+ return `background-image:url(./${file}.webp);background-size:${w/s*100}%;background-position:${x/(w-s)*100}% ${y/(h-s)*100}%`
 }
 // Draw a frame with its feet at x, y. Used by the select screen, cut-ins and results.
 export function stamp(c:CanvasRenderingContext2D,sheet:string,f:number,x:number,y:number,k:number){

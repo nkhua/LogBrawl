@@ -1,5 +1,5 @@
 import {links,linkAfter,type Hit,type Move,type MoveId} from './moves.ts'
-import {kit,eats,hops,type Ult} from './characters.ts'
+import {kit,eats,hops,roster,type ShotKind,type Ult} from './characters.ts'
 import {stageOf,type Stage} from './stages.ts'
 import {think,newBrain,type Level} from './ai.ts'
 
@@ -11,11 +11,15 @@ type Tap=typeof tapKeys[number]
 export const matchTicks=18000
 // Ultimate timings are in animation steps. ultPace is steps per tick, so lower plays slower.
 export const cutIn=44,ultPace=.6
-export const ultSteps:Record<Ult,number>={crowd:160,cookie:128,speech:166,bounce:146,friend:168,bed:184}
+export const ultSteps:Record<Ult,number>={crowd:160,cookie:128,speech:166,bounce:146,friend:168,bed:184,rage:176}
 // How far each ultimate reaches, sideways and up or down. ahead means it only goes one way: in front of whoever uses it.
 // The two that aren't here power up their owner instead, so they can be used anywhere.
 export const reach:Partial<Record<Ult,{x:number,y:number,ahead:boolean}>>={
- crowd:{x:9,y:2.3,ahead:true},speech:{x:7,y:4.6,ahead:false},friend:{x:7,y:2.6,ahead:true},bed:{x:7,y:2.6,ahead:true}}
+ crowd:{x:9,y:2.3,ahead:true},speech:{x:7,y:4.6,ahead:false},friend:{x:7,y:2.6,ahead:true},bed:{x:7,y:2.6,ahead:true},rage:{x:5.6,y:3,ahead:false}}
+// Ricky's ultimate, in steps: when he snaps, when each punch lands, and when he comes down on everyone.
+export const snapAt=84,blowsAt=[96,103,110,117,124,131,138,145]
+// Tank's other use for the milk: how long a carton takes, what it is worth and how long until the next.
+export const chugTicks=62,chugHeal=14,chugWait=780
 export const speechTicks=240,slapTicks=190,bounceTicks=480,firewallTicks=48
 // One bit per move, to remember what a string has already used.
 const order:MoveId[]=['jab1','jab2','jab3','heavy','low','nair','uair','dair','dash','up','throw'],bit=(id:MoveId)=>1<<order.indexOf(id)
@@ -49,12 +53,13 @@ export function fighter(id:string,spot:number,n=0,slot=n){
  move:'' as MoveId|'',t:0,beat:0,charge:0,connected:0,landed:0,string:0,lunge:0,linked:false,recovered:false,
  dodge:0,dodgeX:0,dodgeWait:0,airDodged:false,respawn:0,fresh:false,
  inhale:0,inhaleWait:0,ate:false,belly:0,sucked:0,eaten:0,cookie:0,bites:0,
- locked:0,lockKind:'' as ''|'speech'|'slap',storedX:0,storedY:0,bounce:0,bounceWait:0,defense:0,defenseWait:0,taunt:0,
+ locked:0,lockKind:'' as ''|'speech'|'slap',storedX:0,storedY:0,bounce:0,bounceWait:0,defense:0,defenseWait:0,shotWait:0,slow:0,swam:false,chug:0,chugWait:0,taunt:0,
  combo:0,comboTime:0,dealt:0,kos:0,falls:0,down:false,
  buf:{jump:0,hit:0,special:0,ult:0,dodge:0} as Record<Tap,number>}
 }
 export type Fighter=ReturnType<typeof fighter>
-export type Ball={owner:number,x:number,y:number,vx:number,life:number,spin:number}
+// hit has a bit for everyone it has already caught.
+export type Ball={owner:number,kind:ShotKind|'puddle',x:number,y:number,vx:number,vy:number,life:number,age:number,spin:number,hit:number,bounced:boolean}
 // who is the fighter it happened to, other whoever caused it.
 export type Event={kind:string,x:number,y:number,who:number,power?:number,angle?:number,dir?:number,dmg?:number,lethal?:boolean,move?:string,other?:number}
 const sign=Math.sign,abs=Math.abs
@@ -158,7 +163,7 @@ export class Match{
   if(p.vy<0&&p.ground)p.vy*=-.8
   p.stun=Math.round((7+k*1.28)*(.6+.4*fade));p.tumble=k>15
   p.dir=-side
-  p.ground=false;p.move='';p.t=p.charge=p.hang=p.climb=p.dodge=p.landing=p.teeter=p.inhale=p.taunt=0;p.regrab=12
+  p.ground=false;p.move='';p.t=p.charge=p.hang=p.climb=p.dodge=p.landing=p.teeter=p.inhale=p.taunt=p.chug=0;p.regrab=12
   if(p.cookie&&eats(a)){
    // Every hit on a cookie is a bite, and bites are good for you.
    p.bites=Math.min(5,p.bites+1);p.cookie=Math.max(1,p.cookie-45);a.damage=Math.max(0,a.damage-6)
@@ -278,8 +283,8 @@ export class Match{
   if(area&&!caught.length){if(k.ult)this.emit('deny',p,{move:'reach'});return false}
   const q=caught[0]??this.players[p.foe]
   p.buf.ult=0;p.dir=area?dir:sign(q.x-p.x)||p.dir;p.meter=0;p.vx=0
-  // A speech bores everyone who can hear it, and a stampede flattens everyone in its lane. The rest pick one.
-  this.targets=(ult==='speech'||ult==='crowd'?caught:[q]).map(o=>o.n)
+  // A speech bores everyone who can hear it, a stampede flattens everyone in its lane, and Ricky isn't picky. The rest pick one.
+  this.targets=(ult==='speech'||ult==='crowd'||ult==='rage'?caught:[q]).map(o=>o.n)
   this.actor=p.n;this.target=q.n;this.ultimate=this.ultLength=ultSteps[ult];this.ultClock=0;for(const o of this.players)o.taunt=0;p.x=Math.max(-this.stage.blast.x+3,Math.min(this.stage.blast.x-3,p.x))
   this.emit('ult',p)
   return true
@@ -321,6 +326,14 @@ export class Match{
    if(!this.ultimate){this.launch(q,{...a,x:q.x-a.dir},{dmg:30,base:13,grow:10.5,angle:42});a.meter=0;a.dealt+=30}
    return
   }
+  if(ult==='rage'){
+   if(t===snapAt)this.emit('snap',a)
+   const n=blowsAt.indexOf(t)
+   // Everyone takes every punch. He is only in front of one of them at a time.
+   if(n>=0)for(const o of caught){o.damage=Math.min(999,o.damage+3);a.dealt+=3;a.combo=a.comboTime?a.combo+1:1;a.comboTime=60;this.emit('pummel',o,{y:o.y+1+this.random()*.8,dmg:3,power:n,dir:n%2?-1:1,other:a.n})}
+   if(!this.ultimate){this.emit('quake',a);for(const o of caught)this.launch(o,{...a,buff:0},{dmg:12,base:12.5,grow:10,angle:46,radial:true});a.dealt+=12*caught.length;a.meter=0}
+   return
+  }
   if(ult==='bed'){
    if(t===cutIn+Math.round(.42*(this.ultLength-cutIn)))this.emit('slap',a)
    if(!this.ultimate){this.launch(q,{...a,x:q.x-a.dir},{dmg:14,base:0,grow:0,angle:60});a.dealt+=14;a.meter=0;q.stun=0;q.tumble=false;this.lock(q,slapTicks,'slap');this.emit('slap',q)}
@@ -338,7 +351,7 @@ export class Match{
  private lock(p:Fighter,ticks:number,kind:'speech'|'slap'){
   if(p.belly)this.spit(p)
   p.locked=ticks;p.lockKind=kind;p.move='';p.storedX=p.storedY=0
-  p.t=p.charge=p.stun=p.hang=p.climb=p.dodge=p.taunt=p.inhale=p.teeter=p.vx=p.vy=0;p.tumble=false
+  p.t=p.charge=p.stun=p.hang=p.climb=p.dodge=p.taunt=p.inhale=p.chug=p.teeter=p.vx=p.vy=0;p.tumble=false
   this.emit(kind==='speech'?'sleep':'stunned',p)
  }
  // Settle onto whatever is underneath, and wake sooner by mashing.
@@ -375,19 +388,45 @@ export class Match{
   p.dir=sign(p.vx)||p.dir
   if(!p.bounce){p.vx*=.3;p.vy=Math.min(p.vy,4);p.jumps=1;p.recovered=false;p.guard=20}
  }
+ // Everything in flight: neutral specials, and the puddles they leave.
  private fly(){
+  const spill:Ball[]=[]
   this.balls=this.balls.filter(b=>{
-   b.x+=b.vx/60;b.life--;b.spin+=.5
-   const a=this.players[b.owner],q=this.foes(a).find(q=>!safe(q)&&abs(q.x-b.x)<.7&&abs(q.y+1.25-b.y)<1.15)
-   if(q){
-    // A firewall sends it straight back.
-    if(q.defense){b.owner=q.n;b.vx*=-1.15;b.life=30;this.emit('shield',q);return true}
-    this.launch(q,a,kit(a).moves.throw?.hits[0]??{dmg:6,base:6,grow:4.5,angle:28},0,1,sign(b.vx))
+   const a=this.players[b.owner];b.life--;b.age++;b.spin+=.5
+   if(b.kind==='puddle'){for(const q of this.foes(a))if(q.ground&&!safe(q)&&abs(q.x-b.x)<1.15&&abs(q.y-b.y)<.3)q.slow=Math.max(q.slow,14);return b.life>0}
+   const shot=this.shotOf(b.kind),r=shot.r
+   if(b.kind==='ring'&&b.age>20){
+    // Turns round, picks everyone up again on the way home, and is ready to go the moment he catches it.
+    if(b.age===21)b.hit=0
+    b.vx=toward(b.vx,(sign(a.x-b.x)||1)*17,1.5);b.y+=(a.y+1.5-b.y)*.09
+    if(b.age>30&&a.stocks&&abs(a.x-b.x)<.7&&abs(a.y+1.4-b.y)<1.3){a.shotWait=Math.min(a.shotWait,4);this.emit('catch',a);return false}
+   }
+   if(b.kind==='bass'&&!a.stun){b.x=a.x;b.y=a.y+shot.y}
+   const old=b.y;b.vy-=shot.fall/60;b.x+=b.vx/60;b.y+=b.vy/60
+   const foot=b.kind==='wave'?.75:.3
+   if(shot.fall&&b.vy<=0)for(const [x,w,y] of this.floors)if(abs(b.x-x)<=w&&old-foot>=y-.01&&b.y-foot<=y){
+    if(b.kind==='wave'){b.y=y+foot;b.vy=0;break}
+    if(b.kind==='dumbbell'&&!b.bounced){b.bounced=true;b.hit=0;b.y=y+foot;b.vy=5.4;b.vx*=.62;this.emit('clank',a,{x:b.x,y,power:1});break}
+    if(b.kind==='milk'){spill.push({...b,kind:'puddle',y,vx:0,vy:0,life:210});this.emit('splat',a,{x:b.x,y})}
+    else if(b.kind==='dumbbell')this.emit('clank',a,{x:b.x,y,power:0})
     return false
    }
+   for(const q of this.foes(a)){
+    if(b.hit&1<<q.n||safe(q)||abs(q.x-b.x)>=.42+r[0]||abs(q.y+1.25-b.y)>=.95+r[1])continue
+    b.hit|=1<<q.n
+    // A firewall sends it straight back.
+    if(q.defense&&b.kind!=='bass'){b.owner=q.n;b.hit=0;b.vx*=-1.15;b.vy=Math.max(b.vy,shot.fall?4:0);b.life=Math.max(b.life,30);b.age=0;this.emit('shield',q);return true}
+    const face=b.kind==='bass'?sign(q.x-a.x)||1:sign(b.vx)||a.dir
+    if(this.launch(q,a,kit(this.throwerOf(b.kind)).moves.throw.hits[0],0,1,face)&&shot.slow)q.slow=shot.slow
+    if(b.kind==='milk')this.emit('splat',q,{x:b.x,y:b.y,power:1})
+    if(!shot.through)return false
+   }
    return b.life>0
-  })
+  }).concat(spill)
  }
+ // A reflected shot still behaves like the fighter's who threw it.
+ private throwerOf(kind:ShotKind){return roster.find(c=>c.shot.kind===kind)!}
+ private shotOf(kind:ShotKind){return this.throwerOf(kind).shot}
  private suck(p:Fighter){
   if(!p.inhale||p.eaten||p.inhale>inhaleTicks-10)return
   // Everyone in front feels the pull. The first to reach his mouth is dinner.
@@ -448,23 +487,37 @@ export class Match{
   p.linked=false
   this.emit('swing',p,{move:id})
  }
+ // The special button, by direction: nothing held is the fighter's own shot, sideways is the dash, up is the recovery and
+ // down is whatever he has there. Mid-air it only throws when he is safely over the stage, so a panicked press still saves him.
+ private special(p:Fighter,k:Input):MoveId|'down'{
+  const own=kit(p)
+  if(p.ground)return p.linked?'dash':k.down&&(own.firewall||own.chug)?'down':k.x?'dash':'throw'
+  const lost=p.linked||k.up||!!k.x||abs(p.x)>this.edge||p.y<-.1
+  return !lost?'throw':p.recovered?'dash':'up'
+ }
  private choose(p:Fighter,k:Input,q:Fighter){
   if(p.buf.special){
    p.buf.special=0
-   if(k.down&&p.ground&&kit(p).firewall){
-    if(!p.defenseWait){p.defense=firewallTicks;p.guard=0;this.emit('firewall',p)}else this.emit('deny',p)
-    return
+   const id=this.special(p,k)
+   if(id==='down'){
+    if(kit(p).firewall){if(!p.defenseWait){p.defense=firewallTicks;p.guard=0;this.emit('firewall',p);return}}
+    else if(!p.chugWait){p.chug=chugTicks;p.guard=0;this.emit('chug',p);return}
+    this.emit('deny',p);return
    }
-   if(!p.ground&&!p.recovered){p.recovered=true;if(k.x)p.dir=sign(k.x);this.start(p,'up')}
-   else this.start(p,'dash')
-   return
+   if(id==='throw'){
+    // One at a time, and a ring has to come home first.
+    if(p.shotWait||this.balls.some(b=>b.owner===p.n&&b.kind==='ring')){this.emit('deny',p);return}
+    p.dir=this.face(p,q)||p.dir
+   }
+   if(id==='up'){p.recovered=true;if(k.x)p.dir=sign(k.x)}
+   this.start(p,id);return
   }
   if(!p.buf.hit)return
   p.buf.hit=0
   if(!p.ground){this.start(p,k.down?'dair':k.up?'uair':'nair');return}
   if(k.down)this.start(p,'low')
   else if(abs(k.x)>.6)this.start(p,'heavy')
-  else{p.dir=this.face(p,q)||p.dir;this.start(p,kit(p).moves.throw&&this.foes(p).every(f=>abs(f.x-p.x)>2.1)?'throw':'jab1')}
+  else{p.dir=this.face(p,q)||p.dir;this.start(p,'jab1')}
  }
  // What this fighter may cut the current move short into, now that it has landed.
  private can(p:Fighter,next:MoveId|'jump'){
@@ -472,7 +525,7 @@ export class Match{
  }
  private link(p:Fighter,k:Input){
   if(!p.landed||p.t<p.landed+linkAfter||p.stop)return false
-  const want:MoveId|'jump'|''=p.buf.jump?'jump':p.buf.special?p.ground?k.down&&kit(p).firewall?'':'dash':p.recovered?'':'up'
+  const want:MoveId|'jump'|''=p.buf.jump?'jump':p.buf.special?p.ground?k.down&&(kit(p).firewall||kit(p).chug)?'':'dash':p.recovered?'':'up'
    :p.buf.hit?p.ground?k.down?'low':abs(k.x)>.6?'heavy':'':k.down?'dair':k.up?'uair':'nair':''
   if(!want||!this.can(p,want))return false
   // act picks the press up from here, exactly as if he had been standing idle.
@@ -503,7 +556,11 @@ export class Match{
   if(p.move==='up'&&p.t===3){p.vy=kit(p).rise;p.ground=false;this.emit('rise',p)}
   if(p.move==='dair'&&p.t===kit(p).spike)p.vy=Math.min(p.vy,-13)
   if(p.move==='heavy'&&p.t===m.hits[0].from-1)this.emit('release',p,{power:p.charge})
-  if(p.move==='throw'&&p.t===m.hits[0].from){this.balls.push({owner:p.n,x:p.x+p.dir*1.05,y:p.y+1.8,vx:p.dir*17,life:28,spin:0});this.emit('throw',p)}
+  const shot=kit(p).shot,since=p.t-m.hits[0].from
+  if(p.move==='throw'&&since>=0&&since%(shot.every??1)===0&&since/(shot.every??1)<(shot.many??1)){
+   this.balls.push({owner:p.n,kind:shot.kind,x:p.x+p.dir*shot.x,y:p.y+shot.y,vx:p.dir*shot.vx,vy:shot.vy,life:shot.life,age:0,spin:0,hit:0,bounced:false})
+   p.shotWait=shot.wait;this.emit('throw',p,{move:shot.kind})
+  }
   if(m.next&&p.buf.hit&&p.t>=m.cancel!){
    // Mashing carries the string on, whatever is held, unless it has a better place to go.
    p.buf.hit=0;this.start(p,m.next);return
@@ -520,7 +577,7 @@ export class Match{
  }
  move(p:Fighter,k:Input,q=this.players[p.foe]){
   if(p.landing)p.landing--
-  for(const key of ['guard','regrab','byTime','buff','comboTime','dodgeWait','defenseWait','taunt'] as const)if(p[key])p[key]--
+  for(const key of ['guard','regrab','byTime','buff','comboTime','dodgeWait','defenseWait','shotWait','slow','chugWait','taunt'] as const)if(p[key])p[key]--
   for(const key of tapKeys)if(p.buf[key])p.buf[key]--
   if(!p.comboTime)p.combo=p.string=0
   if(p.inhaleWait)p.inhaleWait--
@@ -558,6 +615,10 @@ export class Match{
    if(!p.dodge)p.dodgeWait=16
   }else if(p.defense){
    p.defense--;p.vx*=.6;if(!p.defense)p.defenseWait=130
+  }else if(p.chug){
+   // Wide open until the last drop.
+   p.vx*=.6
+   if(!--p.chug){p.chugWait=chugWait;p.damage=Math.max(0,p.damage-chugHeal);this.emit('gulped',p,{dmg:chugHeal})}
   }else if(p.inhale){
    p.inhale--;p.vx=toward(p.vx,k.x*1.6,.8);if(!p.ground)p.vy=Math.max(p.vy,-2)
    if(!p.inhale)p.inhaleWait=100
@@ -571,6 +632,11 @@ export class Match{
   const old=p.y,fast=k.down&&p.vy<=0&&!p.stun&&p.move!=='up'
   p.x+=p.vx/60;p.vy-=((p.stun?26:kit(p).gravity)+(fast?20:0))/60
   if(p.dodge&&!wasGround)p.vy*=.9
+  // A lake holds you up for a while: you sink slowly, and get one more stroke to swim for it.
+  if(this.stage.water&&p.y<this.stage.ground){
+   p.vy=Math.max(p.vy*(p.stun?.94:.97)+(p.stun?14:kit(p).gravity*.62)/60,-2.9);p.vx*=.985
+   if(!p.swam&&!p.stun){p.swam=true;p.jumps=Math.max(1,p.jumps);p.recovered=false}
+  }
   p.y+=p.vy/60;p.ground=false
   for(const [x,r,y] of this.floors){
    if(abs(p.x-x)<=r&&old>=y&&p.y<=y&&!(y&&k.down&&!p.move&&!p.stun)){this.land(p,y,wasGround);break}
@@ -591,7 +657,7 @@ export class Match{
   // The ledge reaches a little way under the stage too, for anyone who held toward it a moment too long.
   if(!this.stage.open&&!p.stun&&!p.dodge&&!p.regrab&&!k.down&&p.vy<0&&p.y<-.1&&p.y>-2.6&&abs(p.x)<this.edge+.95&&abs(p.x)>this.edge-1.6&&(!p.move||p.move==='up')){
    p.hang=1;p.vx=p.vy=0;p.move='';p.t=0;p.y=-1.6;p.dir=-sign(p.x);p.x=-p.dir*(this.edge+.34);p.guard=36
-   p.jumps=hops(p);p.airDodged=false;this.emit('grab',p)
+   p.jumps=hops(p);p.airDodged=false;p.swam=false;this.emit('grab',p)
   }
  }
  private act(p:Fighter,k:Input,q:Fighter){
@@ -616,10 +682,10 @@ export class Match{
   if(!p.move&&k.down&&p.ground&&p.y>0){p.y-=.12;p.ground=false;p.coyote=0;p.jumps=1}
  }
  private steer(p:Fighter,k:Input){
-  const {speed,air,grip}=kit(p),top=(p.cookie?4.2:p.ground?speed:air)*(p.buff?1.4:1)
+  const {speed,air,grip}=kit(p),top=(p.cookie?4.2:p.ground?speed:air)*(p.buff?1.4:1)*(p.slow?.45:1)
   if(p.move==='dash'){
    if(p.t<6)p.vx*=.8
-   else if(p.t<=22)p.vx=p.dir*kit(p).dash
+   else if(p.t<=22)p.vx=p.dir*kit(p).dash*(p.slow?.6:1)
    else p.vx*=.86
    return
   }
@@ -646,7 +712,7 @@ export class Match{
    p.y=y;p.vy*=-.45;p.vx*=.7;p.tumble=false;this.emit('bounce',p);return
   }
   const speed=p.vy
-  p.y=y;p.vy=0;p.ground=true;p.jumps=hops(p);p.recovered=false;p.airDodged=false
+  p.y=y;p.vy=0;p.ground=true;p.jumps=hops(p);p.recovered=false;p.airDodged=false;p.swam=false
   if(p.stun){p.stun=Math.min(p.stun,6);p.vx*=.6}
   if(wasGround)return
   p.landing=speed<-14?12:9

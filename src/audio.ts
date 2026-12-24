@@ -92,7 +92,20 @@ export function play(events:Event[],match:Match){
    case 'rage':tone(90,210,.5,.45,'sawtooth');tone(135,320,.5,.25,'square',.05);hiss(400,2600,.45,.35,1.2);break
    case 'shield':tone(1300,700,.16,.3,'square');hiss(5200,2600,.14,.3,3);break
    case 'firewall':[520,780,1040].forEach((n,i)=>tone(n,n,.09,.2,'square',i*.05));break
-   case 'throw':hiss(600,2800,.18,.34,1.5);break
+   case 'throw':
+    if(e.move==='bass'){tone(78,38,.5,1,'sine');tone(156,60,.3,.4,'square');hiss(200,90,.4,.5,.7,'lowpass')}
+    else if(e.move==='wave')splash(.7)
+    else if(e.move==='sauce')hiss(2600,900,.09,.4,2)
+    else hiss(600,2800,.18,.34,1.5)
+    break
+   case 'splat':hiss(1500,260,.24,e.power?.8:.5,.8);tone(200,70,.16,.4);break
+   case 'clank':for(const n of [523,1240,1870])tone(n,n*.97,.28,.16,'square');tone(120,50,.18,.6);break
+   case 'catch':hiss(1600,700,.06,.3);tone(500,640,.07,.16,'triangle');break
+   case 'chug':for(let i=0;i<7;i++){tone(210+i*14,120,.07,.3,'sine',.12+i*.13);hiss(700,300,.05,.14,1,'lowpass',.12+i*.13)}break
+   case 'gulped':[392,494,587].forEach((n,i)=>tone(n,n*1.01,.2,.18,'triangle',i*.07));break
+   case 'snap':tone(60,240,.5,1,'sawtooth');hiss(300,6000,.6,.8,.8);tone(900,120,.5,.4,'square',.08);break
+   case 'pummel':if(e.who!==match.target)break;tone(190-e.power!*6,50,.13,.8);hiss(2600,500,.09,.7,.8);break
+   case 'quake':tone(90,24,.8,1);hiss(1200,120,.7,.8,.6,'lowpass');break
    case 'sleep':tone(420,120,.8,.3);tone(300,90,1,.2,'triangle',.1);break
    case 'stunned':[900,1200,1000,1350].forEach((n,i)=>tone(n,n*.98,.12,.14,'triangle',i*.09));break
    case 'stir':hiss(700,300,.05,.12);break
@@ -122,6 +135,7 @@ export function play(events:Event[],match:Match){
    case 'ultgo':
     if(kit(p).ult==='speech')for(let i=0;i<22;i++)tone(150+60*Math.sin(i*2.3),140+50*Math.sin(i*1.7),.11,.16,'sawtooth',.1+i*.125)
     else if(kit(p).ult==='bounce')for(let i=0;i<4;i++){tone(90,60,.3,.5,'triangle',.1+i*.54);hiss(400,1200,.2,.2,1,'bandpass',.3+i*.54)}
+    else if(kit(p).ult==='rage'){tone(55,190,1,.6,'sawtooth');hiss(2400,5200,.9,.24,2);for(let i=0;i<6;i++)tone(70,45,.1,.6,'sine',i*.15)}
     else if(eats(p))for(let i=0;i<9;i++)hiss(1900,700,.05,.42,1.5,'bandpass',i*.155)
     else [659,784,988].forEach((n,i)=>tone(n,n*1.03,.2,.13,'triangle',.05+i*.1))
     break

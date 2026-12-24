@@ -28,7 +28,7 @@ export function createMenu(on:{pad(seat:number):{kind?:Kind,name:string},start(c
   +(['human','cpu','off'] as const).map(k=>'<button data-kind="'+k+'">'+{human:'Player',cpu:'CPU',off:'Off'}[k]+'</button>').join('')+'</nav></div>').join('')
  el('maps').innerHTML=maps.map((id,i)=>{
   const s=stages.find(s=>s.id===id)
-  return '<button data-i="'+i+'"><i'+(s?' data-map="'+s.id+'"':' class="dice"')+'>'+(s?'':'?')+'</i><b>'+(s?s.name:'Random')+'</b></button>'
+  return '<button data-i="'+i+'"><i'+(s?' data-map="'+s.id+'"':' class="dice"')+'>'+(s?'':'?')+'</i><b'+(s&&s.name.length>18?' style="font-size:.74em;line-height:1.6"':'')+'>'+(s?s.name:'Random')+'</b></button>'
  }).join('')
  const mapColumns=maps.length<=4?maps.length:Math.ceil(maps.length/2),columns=cells.length<=9?cells.length:Math.ceil(cells.length/2)
  el('roster').style.setProperty('--n',String(columns))

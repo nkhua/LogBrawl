@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks,reach} from './src/game.ts'
+import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks,chugTicks,chugHeal,reach} from './src/game.ts'
 import {roster,hops} from './src/characters.ts'
 import {stages} from './src/stages.ts'
 import {looks,atlases} from './src/looks.ts'
-import {Controllers,buttonsOf} from './src/controllers.ts'
+import {Controllers,buttonsOf,layout,setLayout,roleGlyph} from './src/controllers.ts'
 import {createMusic,menuSong} from './src/music.ts'
 import {sam,ip as ipMoves,links} from './src/moves.ts'
 import {frameFor,poseFor} from './src/motion.ts'
@@ -40,8 +40,8 @@ test('jumps onto a platform, then drops through it',()=>{
 test('double jump and one upward recovery per airtime',()=>{
  const m=new Match(),p=m.players[0]
  step(m,1,{jump:true});step(m,8);step(m,1,{jump:true})
- assert.equal(p.jumps,0);step(m,9);step(m,1,{special:true});assert.equal(p.move,'up')
- step(m,29);step(m,1,{special:true});assert.equal(p.move,'dash')
+ assert.equal(p.jumps,0);step(m,9);step(m,1,{special:true,up:true});assert.equal(p.move,'up')
+ step(m,29);step(m,1,{special:true,up:true});assert.equal(p.move,'dash')
 })
 test('your own jumps never carry you over the ceiling',()=>{
  for(const [x,y] of [[0,0],[.6,5.3]]){
@@ -75,14 +75,15 @@ test('every fighter\'s every move can connect with a sensibly placed target',()=
   p.move=id;p.t=0
   if(['nair','uair','dair','up'].includes(id)){
    airborne(p,0,id==='dair'?3:1,3)
-   if(id==='uair'||id==='up')airborne(q,.1,3.6,3);else if(id==='nair')airborne(q,.9,1,3);else q.x=.1
+   if(id==='throw')q.x=p.x+({milk:4.4,dumbbell:3.6}[roster.find(c=>c.id===who).shot.kind]??1.9)
+  if(id==='uair'||id==='up')airborne(q,.1,3.6,3);else if(id==='nair')airborne(q,.9,1,3);else q.x=.1
   }
-  step(m,40);assert.ok(q.damage>0,who+' '+id)
+  step(m,id==='throw'?80:40);assert.ok(q.damage>0,who+' '+id)
  }
 })
 test('a dash connects at every range from point blank',()=>{
  for(const {id} of roster)for(let gap=.1;gap<3.4;gap+=.1){
-  const m=pair(id,'sam'),[p,q]=m.players;p.x=-gap/2;q.x=gap/2;step(m,1,{special:true});step(m,30);assert.ok(q.damage>0,id+gap.toFixed(1))
+  const m=pair(id,'sam'),[p,q]=m.players;p.x=-gap/2;q.x=gap/2;step(m,1,{x:1,special:true});step(m,30);assert.ok(q.damage>0,id+gap.toFixed(1))
  }
 })
 test('same-tick trades hurt both fighters',()=>{
@@ -263,7 +264,7 @@ test('ultimates only reach people in range, and out of range they cost nothing',
  for(const id of ['jovin','ethan']){m=four(id,0,-1,5,3);assert.deepEqual(m.targets,[3],id)}
  // Someone on a roof far above is out of reach.
  m=brawl(['ethan','sam']);line(m,0,2);Object.assign(m.players[1],{y:5.3});assert.equal(m.inReach(m.players[0])[1].length,0)
- for(const id of ['sam','nathan','jovin','ethan']){
+ for(const id of ['sam','nathan','jovin','ethan','ricky']){
   m=pair(id,'ip');m.players[0].x=-9;m.players[1].x=9;m.players[0].meter=100;step(m,1,{ult:true});assert.equal(m.ultimate,0,id);assert.equal(m.players[0].meter,100);assert.ok(m.events.some(e=>e.kind==='deny'&&e.move==='reach'))
   m.players[1].x=-9+reach[roster.find(c=>c.id===id).ult].x-.5;for(let i=0;i<8;i++)step(m);step(m,1,{ult:true});assert.ok(m.ultimate>0,id)
  }
@@ -278,7 +279,7 @@ test('the meter takes a real fight to fill, longer still in a crowd',()=>{
 // Presses each move of a string the moment the one before it lands. Returns what connected before the target could act again.
 function string(id,foe,percent,list){
  const m=pair(id,foe),[p,q]=m.players,seq=[...list],got=[];p.x=-.6;q.x=.6;q.damage=percent
- const press=(next,f,gap)=>({jab1:{x:0,hit:true},jab2:{x:0,hit:true},low:{x:0,down:true,hit:true},heavy:{x:f,hit:true},dash:{x:0,special:true},nair:{x:gap>.3?f:0,hit:true},uair:{x:gap>.3?f:0,up:true,hit:true},up:{x:gap>.3?f:0,up:true,special:true}})[next]
+ const press=(next,f,gap)=>({jab1:{x:0,hit:true},jab2:{x:0,hit:true},low:{x:0,down:true,hit:true},heavy:{x:f,hit:true},dash:{x:f,special:true},nair:{x:gap>.3?f:0,hit:true},uair:{x:gap>.3?f:0,up:true,hit:true},up:{x:gap>.3?f:0,up:true,special:true}})[next]
  for(let t=0;t<240;t++){
   const dx=q.x-p.x,f=Math.sign(dx)||1,gap=Math.abs(dx),dy=q.y-p.y,next=seq[0];let k={x:p.ground?0:gap>.3?f:0}
   if(next&&(!p.move||p.landed)&&!m.freeze){
@@ -310,7 +311,7 @@ test('only a hit that lands can be cut short, and long strings fade',()=>{
  assert.deepEqual(dealt.slice(0,3),[20,20,20]);assert.ok(dealt[8]<=10,dealt.join())
  for(const [from,to] of Object.entries(links))assert.ok(!to.includes(from),from+' cannot follow itself')
 })
-test('the six fighters really are different',()=>{
+test('the seven fighters really are different',()=>{
  const spread=k=>{const v=roster.map(c=>c[k]);return Math.max(...v)/Math.min(...v)}
  assert.ok(spread('speed')>1.9&&spread('air')>1.7&&spread('grip')>2.5&&spread('weight')>1.25&&spread('haste')>1.35&&spread('gravity')>1.4)
  const arm=c=>{const h=c.moves.heavy.hits[0];return h.x+h.w},by=id=>roster.find(c=>c.id===id)
@@ -334,7 +335,7 @@ test('everyone has something to say to everyone',()=>{
  const text=readFileSync(new URL('src/victory.ts',import.meta.url),'utf8');for(const a of roster){const row=text.match(new RegExp('\\n '+a.id+':\\{(.*)\\},'))?.[1]??'';for(const b of roster)assert.ok(row.includes(b.id+":'"),a.id+' to '+b.id)}
 })
 test('every map is painted, roomy and laid out differently',()=>{
- assert.deepEqual(stages.map(s=>s.id),['hq','school','wingers','beach','plains','gas','mcneill'])
+ assert.deepEqual(stages.map(s=>s.id),['hq','school','wingers','beach','plains','gas','mcneill','mall','shawarma','train','sim'])
  for(const s of stages){
   assert.ok(s.floors[0].r>=8.6&&s.floors.length>=4,s.id)
   for(const file of ['map-'+s.id,'set-'+s.id,'lift-'+s.id])assert.ok(existsSync(new URL('public/'+file+'.webp',import.meta.url)),file)
@@ -398,11 +399,45 @@ test('Owen bounces inside the log, shrugs off hits and then lands',()=>{
  let hits=0;for(let i=0;i<900&&p.bounce;i++){step(m,1,{},{hit:i%20===0});assert.ok(Math.abs(p.x)<=m.edge&&p.y>=.3&&p.y<=6.5);hits+=m.events.some(e=>e.kind==='hit'&&e.who===1)}
  assert.equal(p.damage,0);assert.ok(hits>0);step(m,80);assert.equal(p.stocks,3);assert.ok(p.ground)
 })
-test('footballs fly from range, melee comes out up close, and a firewall sends the ball back',()=>{
- let m=pair('jovin','sam'),[p,q]=m.players;step(m,1,{hit:true});assert.equal(p.move,'throw');step(m,40);assert.equal(q.damage,roster.find(c=>c.id==='jovin').moves.throw.hits[0].dmg)
- m=pair('jovin','sam');[p,q]=m.players;p.x=-.6;q.x=.6;step(m,1,{hit:true});assert.equal(p.move,'jab1')
- m=pair('jovin','nathan');[p,q]=m.players;step(m,1,{hit:true});step(m,8);step(m,1,{},{down:true,special:true});assert.equal(q.defense,firewallTicks-0);step(m,60)
+test('special with nothing held is each fighter\'s own shot, and a direction makes it something else',()=>{
+ const seen=new Set()
+ for(const c of roster){
+  const go=(k,air)=>{const m=pair(c.id,'sam'),p=m.players[0];if(air)airborne(p,0,2,2);step(m,1,{special:true,...k});return [m,p]}
+  assert.equal(go({})[1].move,'throw',c.id);assert.equal(go({x:1})[1].move,'dash');assert.equal(go({},true)[1].move,'throw');assert.equal(go({up:true},true)[1].move,'up')
+  // Off the edge of the map any special press is a recovery, so nobody dies throwing a football.
+  const m=pair(c.id,'sam'),p=m.players[0];airborne(p,m.edge+1.5,1,-1);step(m,1,{special:true});assert.equal(p.move,'up')
+  // One at a time.
+  const [n,q]=go({});let shots=0;for(let i=0;i<30;i++){step(n);shots+=n.events.filter(e=>e.kind==='throw').length}
+  assert.equal(shots,c.shot.many??1,c.id);assert.ok(q.shotWait>0);q.move='';n.freeze=0;step(n,1,{special:true});assert.equal(q.move,'');seen.add(c.shot.kind)
+ }
+ assert.equal(seen.size,roster.length)
+})
+test('footballs fly flat, and a firewall sends one back',()=>{
+ let m=pair('jovin','sam'),[p,q]=m.players;step(m,1,{special:true});step(m,40);assert.equal(q.damage,roster.find(c=>c.id==='jovin').moves.throw.hits[0].dmg)
+ m=pair('jovin','nathan');[p,q]=m.players;step(m,1,{special:true});step(m,8);step(m,1,{},{down:true,special:true});assert.equal(q.defense,firewallTicks);step(m,60)
  assert.equal(q.damage,0);assert.ok(p.damage>0)
+})
+test('chocolate milk slows whoever it soaks, puddles where it lands, and heals Tank if he drinks it',()=>{
+ let m=pair('owen','sam'),[p,q]=m.players;p.x=-2.4;q.x=2.4;step(m,1,{special:true});for(let i=0;i<90&&!q.damage;i++)step(m);assert.ok(q.damage>0&&q.slow>0)
+ const run=slow=>{const n=pair('sam','ip'),a=n.players[0];a.x=-6;if(slow)a.slow=60;step(n,30,{x:1});return a.x+6};assert.ok(run(true)<run(false)*.6)
+ m=pair('owen','sam');[p,q]=m.players;p.x=-8;q.x=8;p.dir=1;step(m,1,{special:true});step(m,90);const puddle=m.balls.find(b=>b.kind==='puddle');assert.ok(puddle);q.x=puddle.x;q.y=puddle.y;q.ground=true;q.damage=0;step(m,2);assert.ok(q.slow>0);assert.equal(q.damage,0);step(m,260);assert.equal(m.balls.length,0)
+ m=pair('owen','sam');[p,q]=m.players;p.damage=40;step(m,1,{down:true,special:true});assert.equal(p.chug,chugTicks);step(m,chugTicks);assert.equal(p.damage,40-chugHeal);step(m,1,{down:true,special:true});assert.equal(p.chug,0)
+ // Hit him mid-carton and he gets nothing.
+ m=pair('owen','sam');[p,q]=m.players;p.damage=40;p.x=-.6;q.x=.6;step(m,1,{down:true,special:true},{hit:true});step(m,20);assert.equal(p.chug,0);assert.ok(p.damage>40)
+})
+test('the rescue ring comes back, and can hit both ways',()=>{
+ const m=pair('ethan','sam'),[p,q]=m.players;p.x=-6;q.x=8;p.dir=1;step(m,1,{special:true});let far=-99,caught=false;for(let i=0;i<120;i++){step(m);for(const b of m.balls)far=Math.max(far,b.x);caught||=m.events.some(e=>e.kind==='catch')}
+ assert.ok(far>-1&&far<2,'reached '+far);assert.ok(caught);assert.equal(m.balls.length,0)
+})
+test('Ricky sees red: everyone near him takes every punch, and nobody else does',()=>{
+ const m=brawl(['ricky','sam','ip','owen']);line(m,0,-3,4,9);m.players[0].meter=100;all(m,1,0,{ult:true});assert.deepEqual([...m.targets].sort(),[1,2]);const blows=[0,0,0,0];let snaps=0
+ for(let i=0;i<ticks(ultSteps.rage);i++){all(m,1);for(const e of m.events){if(e.kind==='pummel')blows[e.who]++;snaps+=e.kind==='snap'}}
+ assert.deepEqual(blows,[0,8,8,0]);assert.equal(snaps,1);const [p,a,b,c]=m.players;assert.equal(c.damage,0);assert.ok(a.damage>=36&&b.damage>=36);assert.ok(a.vx<0&&b.vx>0);assert.equal(p.meter,0);assert.equal(p.x,0)
+})
+test('the lake holds you up, and gives one more stroke',()=>{
+ const sink=stage=>{const m=pair('sam','ip',stage),p=m.players[0];airborne(p,m.edge+4,-4.7,-6);p.jumps=0;p.recovered=true;let n=0;while(p.stocks===3&&n<400){step(m);n++}return n}
+ assert.ok(sink('beach')>sink('hq')*2,sink('beach')+' vs '+sink('hq'))
+ const m=pair('sam','ip','beach'),p=m.players[0];airborne(p,m.edge+3,-4.7,-6);p.jumps=0;p.recovered=true;step(m,20);assert.equal(p.jumps,1);step(m,1,{jump:true});assert.ok(p.vy>5)
 })
 test('a firewall blocks a hit, shoves the attacker and then needs a rest',()=>{
  const m=pair('sam','nathan'),[p,q]=m.players;p.x=-.7;q.x=.7
@@ -421,24 +456,26 @@ function pad(index,down=[],axes=[0,0,0,0],more={}){return {index,id:ds5,mapping:
 test('a pad joins on a press, not by lying there, and the join press does nothing else',()=>{
  const c=new Controllers();assert.deepEqual(c.poll([pad(0)]),[]);assert.deepEqual(c.poll([null,pad(1,[7])]),[]);c.poll([pad(0),pad(1,[7])])
  assert.equal(c.kind(0),undefined)
- const e=c.poll([pad(0,[0]),pad(1,[7])]);assert.equal(e[0].kind,'join');assert.equal(e[0].name,'PS5 controller');assert.equal(c.input(0).jump,false)
- c.poll([pad(0)]);c.poll([pad(0,[0])]);assert.equal(c.input(0).jump,true);c.poll([pad(0,[0])]);assert.equal(c.input(0).jump,false)
+ const e=c.poll([pad(0,[0]),pad(1,[7])]);assert.equal(e[0].kind,'join');assert.equal(e[0].name,'PS5 controller');assert.equal(c.input(0).special,false)
+ c.poll([pad(0)]);c.poll([pad(0,[0])]);assert.equal(c.input(0).special,true);c.poll([pad(0,[0])]);assert.equal(c.input(0).special,false)
 })
 const join=(...n)=>{const c=new Controllers();c.poll(n.map(i=>pad(i)));for(const i of n){c.poll(n.map(j=>pad(j,i===j?[0]:[])));c.poll(n.map(j=>pad(j)))}return c}
 test('when player one drops out, player two keeps their own fighter',()=>{
- const c=join(0,1);let e=c.poll([null,pad(1,[2])]);assert.deepEqual(e.map(x=>[x.kind,x.seat]),[['lost',0]])
+ const c=join(0,1);let e=c.poll([null,pad(1,[1])]);assert.deepEqual(e.map(x=>[x.kind,x.seat]),[['lost',0]])
  assert.equal(c.input(1).hit,true);assert.equal(c.input(0).hit,false)
  e=c.poll([pad(0),pad(1)]);assert.deepEqual(e.map(x=>[x.kind,x.seat]),[['back',0]])
  c.poll([null,pad(1)]);c.poll([null,pad(1),pad(2)]);e=c.poll([null,pad(1),pad(2,[0])]);assert.deepEqual(e.map(x=>[x.kind,x.seat]),[['back',0]])
 })
 test('four pads each get their own seat and a fifth is turned away',()=>{
  const c=join(0,1,2,3);assert.deepEqual([0,1,2,3].map(i=>c.kind(i)),['ps','ps','ps','ps'])
- c.poll([pad(0),pad(1),pad(2,[2]),pad(3)]);assert.deepEqual([0,1,2,3].map(i=>c.input(i).hit),[false,false,true,false])
+ c.poll([pad(0),pad(1),pad(2,[1]),pad(3)]);assert.deepEqual([0,1,2,3].map(i=>c.input(i).hit),[false,false,true,false])
  const five=[0,1,2,3,4].map(i=>pad(i));c.poll(five);five[4]=pad(4,[0]);assert.equal(c.poll(five)[0].kind,'full')
 })
 test('PS5 buttons, sticks and flicks map to the right actions',()=>{
  const press=b=>{const c=join(0);c.poll([pad(0,[b])]);return c.input(0)},tilt=axes=>{const c=join(0);c.poll([pad(0,[],axes)]);return c.input(0)}
- assert.ok(press(0).jump&&press(1).special&&press(2).hit&&press(3).ult&&press(5).dodge&&press(7).dodge&&press(4).taunt)
+ // Smash style unless told otherwise: right button hits, bottom one is special, the other two jump.
+ assert.equal(layout(),'smash');assert.ok(press(1).hit&&press(1).hold&&press(0).special&&press(2).jump&&press(3).jump&&press(5).ult&&press(6).dodge&&press(7).dodge&&press(4).taunt);assert.equal(roleGlyph('ps','attack'),'○')
+ setLayout('classic');assert.ok(press(0).jump&&press(1).special&&press(2).hit&&press(3).ult&&press(5).dodge&&press(7).dodge&&press(4).taunt);assert.equal(roleGlyph('ps','attack'),'□');setLayout('smash')
  assert.equal(tilt([.2,0,0,0]).x,0);assert.ok(tilt([.45,0,0,0]).x<.6);assert.equal(tilt([-1,.4,0,0]).x,-1);assert.equal(tilt([1,.6,0,0]).down,false);assert.equal(tilt([0,1,0,0]).down,true)
  const side=tilt([0,0,1,0]);assert.ok(side.hit&&side.hold&&side.x===1);const up=tilt([0,0,0,-1]);assert.ok(up.hit&&up.up)
 })

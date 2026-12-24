@@ -7,7 +7,7 @@
 <div id="count" aria-live="polite"></div>
 </section>
 <section id="home" aria-label="Main menu">
-<button class="gold" id="play">Play!</button><button class="corner" id="options" aria-label="Settings">⚙</button>
+<button class="gold" id="play" aria-label="Play">P<span>l</span>ay!</button><button class="corner" id="options" aria-label="Settings">⚙</button>
 </section>
 <section id="fighters" class="select" aria-label="Fighter select" hidden>
 <header><button class="back help">Back</button><h1 id="ask"></h1><button class="help" id="level"></button></header>
@@ -21,6 +21,6 @@
 <div id="toast" role="status" hidden></div>
 <section id="modal" hidden><canvas id="winner" width="1600" height="900" hidden></canvas><article><h1></h1><div id="info"></div><div id="choices"><button class="gold" id="resume"></button><button id="learn">How to play</button><button id="again">Rematch</button><button id="change">Change fighters</button><button id="back">Main menu</button></div><div id="toggles"><button class="help" id="sound"></button><button class="help" id="tunes"></button></div></article></section>
 <section id="guide" class="select" aria-label="How to play" hidden>
-<header><button class="help" id="gback">Back</button><nav id="gtabs"></nav><nav id="gpads"></nav></header><div id="gbody"></div><footer id="gkeys"></footer>
+<header><button class="help" id="gback">Back</button><nav id="gtabs"></nav><nav id="gpads"></nav></header><button class="help" id="glayout" hidden></button><div id="gbody"></div><footer id="gkeys"></footer>
 </section>
 </main><script type="module" src="/src/main.ts"></script></body></html>

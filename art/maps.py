@@ -176,6 +176,12 @@ def hq():
     x, y = X(-3.1), Y(1.7); s.box(x-90, y+6, 180, 158, ['#8ee6d4', '#46b8a6', '#2c8c80'], 14, 9); s.line([(x-80, y+58), (x+80, y+58)], 6, '#1d6a62'); s.box(x+52, y+24, 12, 26, ['#fff', '#c3c0cc'], 5, 4); s.box(x+52, y+70, 12, 54, ['#fff', '#c3c0cc'], 5, 4)
     s.box(x-66, y+76, 84, 34, ['#ffd23c', '#f0a32a'], 5, 5); s.text('SNACKS', x-24, y+99, 18, '#5a1f16', w=0); s.poly([(x-60, y+22), (x-38, y+18), (x-34, y+42), (x-57, y+46)], '#fff', 4); s.oval(x-6, y+34, 10, 10, '#ff5d7a', 4); s.line([(x-76, y+20), (x-76, y+140)], 5, '#c9fff3')
     s.box(x-96, y-10, 192, 24, ['#d6fff6', '#6fcfbf'], 9, 8)
+    # ice cream sandwiches, left out on top. Nobody has noticed.
+    for q, (dx, up, tilt) in enumerate(((-34, 0, 0), (22, 0, .05), (-8, 24, -.07))):
+        s.c.save(); s.c.translate(x+dx, y-10-up); s.c.rotate(tilt); s.box(-27, -23, 54, 23, '#fff6e2', 4, 5)
+        for t in (-25, -6): s.box(-28, t, 56, 7.5, ['#6b3a20', '#4a2413'], 3, 3); [s.oval(-20+h*10, t+3.6, 1.5, 1.2, '#2a120a', 0) for h in range(5)]
+        s.c.restore()
+    for dx, l in ((-46, 13), (-20, 7), (33, 16)): s.line([(x+dx, y-14), (x+dx, y-14+l)], 8); s.line([(x+dx, y-14), (x+dx, y-14+l)], 4.5, '#fff6e2')   # melting a little
     # poker night: stacks of chips, a hand nobody folded, and a box of werewolf
     for px, n, c in ((1.5, 7, '#d8323a'), (1.86, 5, '#2f7fd6'), (2.2, 8, '#2f9a57'), (2.5, 3, '#2a2633')):
         x = X(px)

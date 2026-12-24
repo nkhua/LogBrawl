@@ -1,16 +1,20 @@
 """Paints Sam's AirPods onto his art and writes the compressed copies the game loads.
 
 Run from the repo root: python3 art/airpods.py   (needs Pillow and numpy)
+IP is on some of the same sheets, so his swimwear (ip_suit.py) goes on here too.
 Each entry is ear x, ear y, size, lean in degrees (positive swings the stem forward).
 The originals in art/ are never changed.
 """
 from PIL import Image, ImageDraw
 import numpy as np
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 EARS = {
  'sam-frames': [(140,81,1,8),(480,143,1,14),(751,70,1,6),(1070,122,1,8),(175,397,1,10),(475,397,1,10),(794,398,1,10),(1106,394,1,10),
                 (183,746,1,14),(430,698,1,8),(703,700,1,8),(1060,699,1,8),(199,1051,1,12),(525,1071,1,18),(695,1042,1,-4)],
  'ultimate-frames': [(171,893,1.7,-8)],
  'sleep-originals': [(174,98,1.2,8),(513,100+70,1.2,8),(957,264,1.2,14),(1245,154,1.2,6)],
+ 'ip-frames': [],
  'sam-intro': [(727,241,2.7,-6)],
  'title': [(158,402,3.6,8)],
 }
@@ -35,8 +39,9 @@ def bleed(a):
             rgb[new] = near[new]; solid = solid | new
     rgb[~solid] = 0; a[..., :3] = rgb; return a
 if __name__ == '__main__':
+    from ip_suit import dress
     for name, ears in EARS.items():
-        im = Image.open(f'art/{name}.png').convert('RGBA'); opaque = name in ('sam-intro', 'title')
+        im = Image.fromarray(dress(name, np.array(Image.open(f'art/{name}.png').convert('RGBA')))); opaque = name in ('sam-intro', 'title')
         for x, y, size, lean in ears:
             pod, r = airpod(size, lean); im.alpha_composite(pod, (int(x-r), int(y-r)))
         if opaque: im.convert('RGB').save(f'public/{name}.webp', quality=86, method=6)

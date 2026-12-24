@@ -20,11 +20,11 @@ export type Stage={
 // ride back in, lift-<id>.
 const day:[number,number,number]=[1,1,1]
 export const stages:Stage[]=[
- {id:'hq',name:"Group Leader's Basement",blurb:'Ping-pong perch, mini fridge, the TV and one hanging shelf.',
+ {id:'hq',name:"GL's Basement",blurb:'Ping-pong perch, mini fridge, the TV and one hanging shelf.',
   floors:[{x:0,y:0,r:10},{x:-7,y:2.9,r:1.98},{x:-3.1,y:1.7,r:0.95},{x:0.6,y:5.3,r:2.5},{x:7,y:3.7,r:1.74}],
   blast:{x:16,top:14,bottom:-8.6},ground:-8,respawn:7.4,light:day,
   music:{bpm:144,key:0,lead:'square',feel:'drive'},dust:['#e2a261','#8d4f24'],drift:[]},
- {id:'school',name:'Aldershot School',blurb:'Climb the bleachers to the scoreboard. Own the goalpost.',
+ {id:'school',name:'Aldershot',blurb:'Climb the bleachers to the scoreboard. Own the goalpost.',
   floors:[{x:0,y:0,r:10.6},{x:-8.4,y:1.5,r:1.4},{x:-6.1,y:2.9,r:1.4},{x:-3.8,y:4.3,r:1.4},{x:1.4,y:5.8,r:2},{x:6.1,y:3.6,r:2.1}],
   blast:{x:16.6,top:14.5,bottom:-8.6},ground:-8,respawn:7.8,light:day,
   music:{bpm:156,key:5,lead:'square',feel:'drive'},dust:['#7ccf5a','#8a5a36'],drift:['#e0912f','#c2552e']},

@@ -63,8 +63,8 @@ To pair a PS5 controller, hold **Create** and the **PS button** together until t
 
 | Map | Layout |
 |---|---|
-| Group Leader's Basement | Ping-pong table, mini fridge, TV and a hanging shelf |
-| Aldershot School | Three bleachers up to the scoreboard, goalpost on the right |
+| GL's Basement | Ping-pong table, mini fridge, TV and a hanging shelf |
+| Aldershot | Three bleachers up to the scoreboard, goalpost on the right |
 | Right Winger | A walk-off: no edges to fall from. You can only be launched out the sides or the top |
 | Burlington Beach | The smallest map: a giant sandcastle in the lake. The water holds you up for a while and gives you one more jump |
 | Wendy's | The widest map: one long sign and a drive-thru on each side |

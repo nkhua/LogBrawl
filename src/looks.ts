@@ -1,37 +1,69 @@
 import {character} from './characters.ts'
-// Art for each fighter. Sheets are 1254px squares cut four by four:
+import {atlasSizes,newFrames,type Frame} from './atlas-data.ts'
+// Fighter sheets are cut four by four, always in this order:
 //  0 idle   1 crouch    2 rise     3 fall
 //  4-7 run
 //  8 windup 9 strike a  10 strike b 11 follow-through
 //  12-13 dash           14 hurt    15 arms up
+export type Atlas={file:string,width:number,height:number,frames:Frame[]} // frame: left, right, top, foot line, standing-leg x
+const grid=(rows:number[],bases:number[],anchors:number[],n:number):Frame[]=>bases.map((base,f)=>
+ [Math.round(f%n*1254/n),Math.round((f%n+1)*1254/n),rows[Math.floor(f/n)],base,anchors[f]])
+export const atlases:Record<string,Atlas>={
+ sam:{file:'sam-frames',width:1254,height:1254,frames:grid([0,320,622,938],
+  [312,312,310,308,608,615,609,615,932,932,932,932,1240,1243,1216,1244],
+  [167,469,788,1091,165,468,788,1109,147,450,738,1080,150,470,786,1107],4)},
+ ip:{file:'ip-frames',width:1254,height:1254,frames:grid([0,320,630,938],
+  [309,309,296,301,605,613,610,614,928,928,928,928,1160,1168,1227,1244],
+  [157,463,773,1099,159,464,781,1100,150,438,739,1078,151,465,781,1100],4)},
+ // Sam's crowd running (0-2) and offering flowers (3-5), Sam's shrug, IP eating, IP flexing.
+ crowd:{file:'ultimate-frames',width:1254,height:1254,frames:grid([0,398,778],
+  [393,396,397,777,776,775,1254,1254,1254],[210,627,1030,212,613,1026,214,610,1036],3)},
+}
+for(const id of ['nathan','owen','jovin','ethan'])atlases[id]={file:id+'-frames',width:1254,height:1254,frames:newFrames[id]}
+for(const [key,file] of [['tech','ult-tech-gym'],['friends','ult-friends'],['props','ult-props'],['speech','ult-speech'],['sleep-originals','sleep-originals'],['sleep-newcomers','sleep-newcomers']]){
+ const [width,height]=atlasSizes[file]??[1254,1254]
+ atlases[key]={file,width,height,frames:newFrames[file]}
+}
+// Stage units per pixel that make a frame stand this tall.
+export const fit=(sheet:string,f:number,tall:number)=>{const [,,top,base]=atlases[sheet].frames[f];return tall/(base-top)}
+
+type Still={sheet:string,f:number,scale?:number} // scale is relative to the fighter's own height
+type Cookie={hair:string,shine:string,shoe:string,curls:number[][]}
 export type Look={
- sheet:string,rows:number[],bases:number[],anchors:number[] // crop tops, foot lines and standing-leg x, in pixels
- unit:number,tall:number        // stage units per pixel, and standing height
+ tall:number                    // standing height in stage units
  swim?:{unit:number,lift:number}// frames 12 and 13 drawn lying down
  head:[number,number,number],hurt:[number,number,number] // square portrait crops: x, y, size
- win:{f:number,bounce:number}   // victory pose on the shared ultimate sheet
- intro:string,poster:string     // cut-in art and results background
+ win:Still&{bounce:number},taunt:Still,sleep:[string,number]
+ intro?:string,poster?:string   // cut-in and results art. Without them the game stages the fighter itself
  introY:number,introFlip:number // where the face sits in the cut-in, and which way it slides
+ cutin:Still
  theme:{main:string,light:string,deep:string},panel:string
- cookie:{hair:string,shine:string,shoe:string,curls:number[][]} // how he looks once IP has eaten him
+ cookie:Cookie                  // how he looks once IP has eaten him
 }
+const curly=[[-.62,-.42,.2],[-.46,-.66,.22],[-.2,-.82,.24],[.1,-.85,.24],[.38,-.72,.23],[.6,-.48,.2],[-.05,-.62,.2],[.28,-.56,.17],[-.34,-.5,.17]]
+const shaggy=[[-.5,-.52,.24],[-.2,-.72,.28],[.14,-.74,.28],[.46,-.56,.24]]
 export const looks:Record<string,Look>={
- sam:{sheet:'sam-frames',rows:[0,320,622,938],
-  bases:[312,312,310,308,608,615,609,615,932,932,932,932,1240,1243,1216,1244],
-  anchors:[167,469,788,1091,165,468,788,1109,147,450,738,1080,150,470,786,1107],
-  unit:.00965,tall:2.85,head:[96,2,130],hurt:[646,958,130],win:{f:6,bounce:0},intro:'sam-intro',poster:'sam',introY:.285,introFlip:-1,
-  theme:{main:'#ffc21f',light:'#fff6c4',deep:'#ff7a1a'},panel:'#ffb300',
-  cookie:{hair:'#d99a3c',shine:'#f3c56a',shoe:'#ffffff',curls:[[-.62,-.42,.2],[-.46,-.66,.22],[-.2,-.82,.24],[.1,-.85,.24],[.38,-.72,.23],[.6,-.48,.2],[-.05,-.62,.2],[.28,-.56,.17],[-.34,-.5,.17]]}},
- ip:{sheet:'ip-frames',rows:[0,320,630,938],
-  bases:[309,309,296,301,605,613,610,614,928,928,928,928,1160,1168,1227,1244],
-  anchors:[157,463,773,1099,159,464,781,1100,150,438,739,1078,151,465,781,1100],
-  unit:.00885,tall:2.46,swim:{unit:.012,lift:.6},head:[94,10,140],hurt:[650,978,135],win:{f:8,bounce:.12},intro:'ip-intro',poster:'ip',introY:.3,introFlip:1,
-  theme:{main:'#19c3ff',light:'#c9f7ff',deep:'#0a63d8'},panel:'#19a8f0',
-  cookie:{hair:'#2a2530',shine:'#4b4354',shoe:'#ffc99a',curls:[[-.5,-.52,.24],[-.2,-.72,.28],[.14,-.74,.28],[.46,-.56,.24]]}},
+ sam:{tall:2.85,head:[96,2,130],hurt:[646,958,130],win:{sheet:'crowd',f:6,bounce:0},taunt:{sheet:'crowd',f:6},sleep:['sleep-originals',0],
+  intro:'sam-intro',poster:'sam',introY:.285,introFlip:-1,cutin:{sheet:'crowd',f:6},
+  theme:{main:'#ffc21f',light:'#fff6c4',deep:'#ff7a1a'},panel:'#ffb300',cookie:{hair:'#d99a3c',shine:'#f3c56a',shoe:'#ffffff',curls:curly}},
+ ip:{tall:2.46,swim:{unit:.012,lift:.6},head:[94,10,140],hurt:[650,978,135],win:{sheet:'crowd',f:8,bounce:.12},taunt:{sheet:'crowd',f:7},sleep:['sleep-originals',4],
+  intro:'ip-intro',poster:'ip',introY:.3,introFlip:1,cutin:{sheet:'crowd',f:8},
+  theme:{main:'#19c3ff',light:'#c9f7ff',deep:'#0a63d8'},panel:'#19a8f0',cookie:{hair:'#2a2530',shine:'#4b4354',shoe:'#ffc99a',curls:shaggy}},
+ nathan:{tall:2.62,head:[92,2,125],hurt:[642,962,120],win:{sheet:'tech',f:2,bounce:0},taunt:{sheet:'tech',f:2},sleep:['sleep-originals',8],
+  introY:.3,introFlip:-1,cutin:{sheet:'speech',f:1},
+  theme:{main:'#7f9dff',light:'#e2e9ff',deep:'#3147c4'},panel:'#5b7cff',cookie:{hair:'#2b2329',shine:'#574853',shoe:'#ffffff',curls:shaggy}},
+ owen:{tall:2.73,head:[97,2,125],hurt:[652,965,120],win:{sheet:'tech',f:8,bounce:.06},taunt:{sheet:'tech',f:8},sleep:['sleep-newcomers',0],
+  introY:.3,introFlip:1,cutin:{sheet:'tech',f:3},
+  theme:{main:'#2ee0ba',light:'#d8fff4',deep:'#0b8a78'},panel:'#13b898',cookie:{hair:'#5b3a26',shine:'#8a5c3a',shoe:'#ffffff',curls:curly}},
+ jovin:{tall:2.62,head:[105,2,122],hurt:[645,964,122],win:{sheet:'friends',f:0,bounce:.1},taunt:{sheet:'friends',f:0},sleep:['sleep-newcomers',4],
+  introY:.3,introFlip:-1,cutin:{sheet:'friends',f:0},
+  theme:{main:'#ffd93b',light:'#fffbd0',deep:'#2f8f3c'},panel:'#4caf3f',cookie:{hair:'#231d22',shine:'#4a3f48',shoe:'#2f6b3a',curls:curly}},
+ ethan:{tall:2.57,head:[95,0,128],hurt:[658,950,124],win:{sheet:'ethan',f:15,bounce:.16},taunt:{sheet:'friends',f:7,scale:.77},sleep:['sleep-newcomers',8],
+  introY:.3,introFlip:1,cutin:{sheet:'ethan',f:10},
+  theme:{main:'#c878ff',light:'#f6e2ff',deep:'#d92b3a'},panel:'#a04fe0',cookie:{hair:'#6b4a30',shine:'#a07a4c',shoe:'#c9c4d6',curls:curly}},
 }
-// The shared three-by-three ultimate sheet: crowd running, crowd offering, then victory and power-up poses.
-export const ultSheet={sheet:'ultimate-frames',rows:[0,398,778],bases:[393,396,397,777,776,775,1254,1254,1254],anchors:[210,627,1030,212,613,1026,214,610,1036],tall:462}
 export const lookOf=(p:{id:string})=>looks[character(p.id).id]
+export const unitOf=(id:string)=>id==='sam'?.00965:id==='ip'?.00885:fit(id,0,looks[id].tall)
 const cache=new Map<string,HTMLImageElement>()
 export function picture(file:string){
  let im=cache.get(file)
@@ -39,17 +71,21 @@ export function picture(file:string){
  return im
 }
 export function headStyle(id:string,hurt=false){
- const look=lookOf({id}),[x,y,s]=hurt?look.hurt:look.head,k=1254-s
- return `background-image:url(./${look.sheet}.webp);background-size:${1254/s*100}%;background-position:${x/k*100}% ${y/k*100}%`
+ const [x,y,s]=hurt?looks[id].hurt:looks[id].head,k=1254-s
+ return `background-image:url(./${atlases[id].file}.webp);background-size:${1254/s*100}%;background-position:${x/k*100}% ${y/k*100}%`
 }
-// Full-body cut-out for the select screen.
+// Draw a frame with its feet at x, y. Used by the select screen, cut-ins and results.
+export function stamp(c:CanvasRenderingContext2D,sheet:string,f:number,x:number,y:number,k:number){
+ const a=atlases[sheet],[l,r,top,base,anchor]=a.frames[f],im=picture(a.file)
+ if(im.complete&&im.naturalWidth)c.drawImage(im,l,top,r-l,base-top,x-(anchor-l)*k,y-(base-top)*k,(r-l)*k,(base-top)*k)
+}
 export function paintFighter(canvas:HTMLCanvasElement,id:string,win:boolean){
- const look=lookOf({id}),s=win?ultSheet:look,f=win?look.win.f:0,n=win?3:4,im=picture(s.sheet)
- const c=canvas.getContext('2d')!,cell=1254/n,col=f%n,top=s.rows[Math.floor(f/n)],h=s.bases[f]-top
+ const look=looks[id],s:Still=win?look.win:{sheet:id,f:0},c=canvas.getContext('2d')!,im=picture(atlases[s.sheet].file)
+ const token=canvas.dataset.show=id+win+Math.random()
  const go=()=>{
+  if(canvas.dataset.show!==token)return
   c.clearRect(0,0,canvas.width,canvas.height);c.imageSmoothingQuality='high'
-  const k=canvas.height*.97/h*(look.tall/2.85)
-  c.drawImage(im,Math.round(col*cell),top,cell,h,canvas.width/2-(s.anchors[f]-col*cell)*k,canvas.height-h*k,cell*k,h*k)
+  stamp(c,s.sheet,s.f,canvas.width/2,canvas.height,canvas.height*.94*look.tall/2.85*fit(s.sheet,s.f,1)*(s.scale??1)*(s.sheet===id&&s.f===15?1.06:1))
  }
  if(im.complete&&im.naturalWidth)go();else im.addEventListener('load',go,{once:true})
 }

@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {cutIn,chewTicks,type Match,type Fighter,type Event} from './game'
-import {poseFor,ease,mix,type Pose} from './motion'
+import {poseFor,sleepStage,ease,mix,type Pose} from './motion'
 import {drawEffects} from './effects'
-import {eats,wet,roster} from './characters'
-import {looks,lookOf,ultSheet} from './looks'
+import {eats,wet,kit,type Ult} from './characters'
+import {atlases,fit,lookOf,unitOf} from './looks'
 import {stages,type Stage} from './stages'
 
 T.ColorManagement.enabled=false
@@ -88,9 +88,12 @@ export function setStage(next:Stage){
  for(const l of lifts)(l.mesh.material as T.ShaderMaterial).uniforms.light.value=ambient
 }
 
-const ULT='ult'
-const sheets:Record<string,T.Texture>={[ULT]:image(ultSheet.sheet)}
-for(const c of roster)sheets[c.id]=image(looks[c.id].sheet)
+const sheets:Record<string,T.Texture>={},files=new Map<string,T.Texture>()
+for(const key in atlases){
+ const {file}=atlases[key]
+ if(!files.has(file))files.set(file,image(file))
+ sheets[key]=files.get(file)!
+}
 const bendy=`varying vec2 v;uniform vec4 cell;uniform vec2 left;uniform float tall;uniform float smear;uniform float smearY;uniform float bend;uniform float sway;
 uniform vec2 stretch;uniform vec4 bulge;uniform float rot;uniform float pivot;uniform float dir;uniform vec2 at;
 void main(){v=mix(cell.xy,cell.zw,uv);
@@ -119,10 +122,11 @@ function sprite(order:number){
    const {alpha=1,pose,sheet,f,size}=o
    mesh.visible=alpha>.01
    if(!mesh.visible)return
-   const art=sheet===ULT?ultSheet:looks[sheet],n=sheet===ULT?3:4,col=f%n,row=Math.floor(f/n),u=m.uniforms
-   const l=Math.round(col*1254/n),r=Math.round((col+1)*1254/n),top=art.rows[row],bottom=art.bases[f]
-   u.map.value=sheets[sheet];u.cell.value.set(l/1254,1-bottom/1254,r/1254,1-top/1254)
-   u.left.value.set((l-art.anchors[f])*size,(r-l)*size);u.tall.value=(bottom-top)*size
+   const {width,height,frames}=atlases[sheet],u=m.uniforms,[fl,fr,ft,bottom,anchor]=frames[f]
+   // Tightly cropped frames get a margin so glows and smears aren't clipped.
+   const pad=fr-fl===Math.round(1254/4)||fr-fl===Math.floor(1254/4)||fr-fl===418?0:7,l=Math.max(0,fl-pad),r=Math.min(width,fr+pad),top=Math.max(0,ft-pad)
+   u.map.value=sheets[sheet];u.cell.value.set(l/width,1-bottom/height,r/width,1-top/height)
+   u.left.value.set((l-anchor)*size,(r-l)*size);u.tall.value=(bottom-top)*size
    u.smear.value=pose?.smear??0;u.smearY.value=pose?.smearY??1.6;u.bend.value=pose?.bend??0;u.sway.value=o.sway??0
    u.stretch.value.set(pose?.sx??1,pose?.sy??1);u.rot.value=pose?.rot??0;u.bulge.value.set(...(pose?.bulge??[0,0,1,0]));u.pivot.value=pose?.pivot??0
    u.dir.value=o.dir;u.at.value.set(o.x+(pose?.dx??0)*Math.sign(o.dir),o.y+(pose?.dy??0));u.alpha.value=alpha
@@ -137,17 +141,25 @@ function ghost(look:Shot,tint:number[]){
  const g=ghosts[nextGhost++%ghosts.length]
  g.look={...look,pose:look.pose&&{...look.pose}};g.life=1;g.tint=tint
 }
-const gold=[1,.82,.25],blue=[.2,.85,1]
+const rgb=(hex:string)=>new T.Color(hex).toArray()
+const tints:Record<string,number[]>={}
+const tintOf=(p:{id:string})=>tints[p.id]??=rgb(lookOf(p).theme.main)
+const still:Pose={f:0,rot:0,sx:1,sy:1,bend:0,smear:0,dx:0,dy:0,pivot:0,smearY:1.6}
+// Backdrop colours for each ultimate, inner then outer, and its outline glow.
+const staging:Record<Ult,[number,number,[number,number,number]]>={
+ crowd:[0xff86b8,0x8d1259,[1,.35,.6]],cookie:[0x35d6ff,0x07235c,[.2,.86,1]],speech:[0xffd98a,0x2a2f86,[1,.86,.35]],
+ bounce:[0x4df0cd,0x06443f,[.3,1,.8]],friend:[0xffe45c,0x1d5a2b,[1,.9,.3]],bed:[0xd9a6ff,0x3a1466,[.85,.5,1]]}
 function actor(index:number){
- const body=sprite(5)
+ const body=sprite(5),gadget=sprite(5.5)
  const shadow=quad(material(flat,'varying vec2 v;uniform float alpha;void main(){float d=length(v-.5)*2.;gl_FragColor=vec4(.12,.05,.13,1.)*alpha*smoothstep(1.,.72,d);}',{alpha:.5}),3)
- let turn=0,squash=0,squashV=0,lag=0,lagV=0,lastV=0,flash=0,ticks=0
+ let turn=0,squash=0,squashV=0,spin=0,lag=0,lagV=0,lastV=0,flash=0,ticks=0
  return {
   hit(power:number){flash=1;squashV-=.02*power/10},
   land(power:number){squashV-=Math.min(.09,power*.0055)},
   draw(match:Match,t:number,step:boolean){
    const p=match.players[index],isActor=!!match.ultimate&&match.actor===index,target=!!match.ultimate&&!isActor
    const e=match.ultLength-match.ultimate,won=match.winner===index&&match.outro>24&&p.ground
+   gadget.hide()
    if(!p.stocks){body.hide();shadow.visible=false;return}
    if(!turn)turn=p.dir
    if(step){
@@ -167,11 +179,11 @@ function actor(index:number){
    if(p.respawn>130)y+=(p.respawn-130)**2*.0036
    const facing=Math.abs(turn)<.3?.3*(Math.sign(turn)||1):turn
    pose.sx*=1-squash;pose.sy*=1+squash
-   const look:Shot={sheet:p.id,f,x,y,dir:facing,size:(swim?.unit??art.unit)*big,pose,sway:lag}
+   const look:Shot={sheet:p.id,f,x,y,dir:facing,size:(swim?.unit??unitOf(p.id))*big,pose,sway:lag}
    if(p.belly){
     // Rival on board: the belly jumps around while he chews.
     const t2=chewTicks-p.belly,chew=Math.sin(t2*.42),kick=Math.max(0,Math.sin(t2*.22+1))**6,gulp=1-ease(0,10,t2)
-    Object.assign(look,{sheet:ULT,f:7,dir:p.dir,size:2.46/414*1.2,pose:{...pose,f:7,rot:.03*Math.sin(t2*.31),bend:0,smear:0,dx:.05*kick*Math.sin(t2*2),dy:0,pivot:0,sx:1+.05*chew+.1*gulp,sy:1-.05*chew-.08*gulp,
+    Object.assign(look,{sheet:'crowd',f:7,dir:p.dir,size:2.46/414*1.2,pose:{...pose,f:7,rot:.03*Math.sin(t2*.31),bend:0,smear:0,dx:.05*kick*Math.sin(t2*2),dy:0,pivot:0,sx:1+.05*chew+.1*gulp,sy:1-.05*chew-.08*gulp,
      bulge:[.04+.26*kick*Math.sin(t2*.9),1.18,.72,.62+.24*kick-.06*chew]}})
    }
    if(p.sucked>0){
@@ -179,12 +191,31 @@ function actor(index:number){
     const k=p.sucked**2;look.f=14;look.pose={...pose,f:14,pivot:1.1,smear:0,rot:-.35-.9*k+.12*Math.sin(t*40),sx:1+.45*k,sy:1-.42*k,dy:.55*k};look.size*=1-.45*k
    }
    if(isActor){
-    Object.assign(look,ultimatePose(p,e,t,big));look.dir=p.dir
+    Object.assign(look,ultimatePose(p,e,t,big,match.ultLength));look.dir=p.dir
    }else if(won){
     const beat=Math.abs(Math.sin(t*5))
-    Object.assign(look,{sheet:ULT,f:art.win.f,size:tall*big/462,pose:{...pose,f:0,rot:0,bend:0,smear:0,dx:0,dy:art.win.bounce*beat,sx:1.03-.05*beat,sy:.97+.05*beat,pivot:0}})
+    Object.assign(look,{sheet:art.win.sheet,f:art.win.f,size:tall*big*fit(art.win.sheet,art.win.f,1)*(art.win.scale??1),pose:{...pose,f:0,rot:0,bend:0,smear:0,dx:0,dy:art.win.bounce*beat,sx:1.03-.05*beat,sy:.97+.05*beat,pivot:0}})
    }
-   if(target&&!eats(match.players[match.actor])&&e>=106){
+   const caster=match.players[match.actor],scene=match.ultimate?kit(caster).ult:'',u=(e-cutIn)/(match.ultLength-cutIn)
+   if(p.taunt&&!match.ultimate)Object.assign(look,{sheet:art.taunt.sheet,f:art.taunt.f,size:tall*big*fit(art.taunt.sheet,art.taunt.f,1)*(art.taunt.scale??1)})
+   if(p.bounce){
+    // Tumbling, flattening against whatever he just hit.
+    spin=mix(spin,Math.max(-1,Math.min(1,p.vy/14)),.2);const k=Math.min(.16,Math.abs(p.vy)*.009)
+    Object.assign(look,{sheet:'tech',f:6,size:fit('tech',6,3),pose:{...still,pivot:1.3,rot:-spin*.7+.16*Math.sin(t*16),sx:1-k*.6,sy:1+k,bulge:[-.55,1.05,.8,.16+.07*Math.sin(t*20)]}})
+   }
+   const nap=sleepStage(p,target&&scene==='speech'?u:-1)
+   if(nap>=0){
+    const breath=nap===2?Math.sin(t*2.6):0,[sheet,first]=art.sleep
+    Object.assign(look,{sheet,f:first+nap,size:fit(sheet,first,tall*big),pose:{...still,sy:1+.035*breath,sx:1-.015*breath,rot:nap===0?.05*Math.sin(t*3):0}})
+   }
+   if(target&&scene==='friend'&&u>.66&&u<.93){look.f=4+Math.floor(t*11)%4;look.dir=caster.dir;look.pose={...still,rot:-.06,dy:.06*Math.abs(Math.sin(t*17))}}
+   if(p.id==='nathan'&&!match.ultimate&&p.move==='heavy'){
+    // He really does hit people with the laptop.
+    const swing=ease(12,15,p.t),back=ease(26,34,p.t)
+    gadget.show({sheet:'props',f:2,x:p.x+p.dir*(mix(-.25,1.75,swing)-.6*back+pose.dx),y:p.y+mix(2.35,1.05,swing)+.3*back,dir:p.dir,size:.0029,pose:{...still,pivot:.5,rot:mix(-.9,.75,swing)-.75*back,sx:1+.2*swing*(1-back)},alpha:1-ease(30,37,p.t)})
+   }
+   if(p.id==='nathan'&&p.move==='up')gadget.show({sheet:'props',f:3,x:p.x,y:p.y+tall*pose.sy+.02+.04*Math.sin(t*30),dir:p.dir,size:.0031,pose:{...still,pivot:.3,rot:.08*Math.sin(t*14)},alpha:1-ease(20,28,p.t)})
+   if(target&&scene==='crowd'&&e>=106){
     look.f=14;look.pose={...pose,f:14,pivot:1,rot:-.3+.22*Math.sin(t*50),dy:.18*Math.abs(Math.sin(t*31))}
    }
    // Hitstop: the victim rattles in place while everything else holds.
@@ -199,10 +230,13 @@ function actor(index:number){
    if(p.buff)look.glow=[.2,.86,1,pulse+.15]
    else if(p.charge)look.glow=[1,.85,.2,Math.min(1,p.charge/34)]
    else if(p.meter>=100)look.glow=[1,.88,.25,pulse*.8]
-   if(isActor)look.glow=eats(p)?[.2,.86,1,ease(80,98,e)]:[1,.35,.6,ease(cutIn,cutIn+15,e)]
+   if(p.bounce)look.glow=[.3,1,.8,pulse+.1]
+   if(p.locked)look.glow=p.lockKind==='speech'?[.75,.65,1,.7]:[1,.8,.3,.8]
+   if(p.defense)look.glow=[.35,.75,1,1]
+   if(isActor)look.glow=[...staging[kit(p).ult][2],eats(p)?ease(80,98,e):ease(cutIn,cutIn+15,e)]
    if(p.eaten||p.cookie)body.hide();else body.show(look)
-   const quick=p.dodge>5||p.move==='dash'&&p.t>=6&&p.t<23||p.move==='up'&&p.t<14||p.move==='heavy'&&p.t>10&&p.t<18||p.move==='dair'&&p.t>8&&p.t<24||p.move==='uair'&&p.t>3&&p.t<15||p.stun>0&&p.tumble||p.buff>0&&p.run>.9
-   if(step&&!match.freeze&&quick&&!p.cookie&&!p.eaten&&ticks%(p.buff?4:3)===0)ghost(look,p.stun?[1,1,1]:wet(p)?blue:gold)
+   const quick=p.dodge>5||p.move==='dash'&&p.t>=6&&p.t<23||p.move==='up'&&p.t<14||p.move==='heavy'&&p.t>10&&p.t<18||p.move==='dair'&&p.t>8&&p.t<24||p.move==='uair'&&p.t>3&&p.t<15||p.stun>0&&p.tumble||p.buff>0&&p.run>.9||p.bounce>0
+   if(step&&!match.freeze&&quick&&!p.cookie&&!p.eaten&&ticks%(p.buff?4:3)===0)ghost(look,p.stun?[1,1,1]:tintOf(p))
    let floor=-10
    for(const [cx,r,h] of match.floors)if(Math.abs(p.x-cx)<r&&p.y>=h-.01)floor=Math.max(floor,h)
    shadow.visible=floor>=0&&!p.respawn&&!p.eaten
@@ -212,26 +246,45 @@ function actor(index:number){
   }
  }
 }
-function ultimatePose(p:Fighter,e:number,t:number,big:number):Partial<Shot>{
- const still:Pose={f:0,rot:0,sx:1,sy:1,bend:0,smear:0,dx:0,dy:0,pivot:0,smearY:1.6}
- if(!eats(p)){
+function ultimatePose(p:Fighter,e:number,t:number,big:number,length:number):Partial<Shot>{
+ const ult=kit(p).ult,u=(e-cutIn)/(length-cutIn),tall=lookOf(p).tall*big
+ if(ult==='speech'){
+  // Opens calmly, gestures harder and harder, then throws the notes in the air.
+  const f=u<.16?0:u>.8?3:1+Math.floor(u*9)%2,talk=Math.sin(e*.9),pop=ease(.8,.84,u)*(1-ease(.84,.95,u))
+  return {sheet:'speech',f,size:fit('speech',0,tall*1.12),pose:{...still,sy:1+.018*talk+.07*pop,sx:1-.01*talk+.05*pop,bend:.03*Math.sin(e*.4)}}
+ }
+ if(ult==='bounce'){
+  if(u>.76){const j=(u-.76)/.24;return {sheet:'tech',f:6,size:fit('tech',6,2.95),pose:{...still,pivot:1.2,dy:.9*Math.sin(j*Math.PI),rot:-.5*j,sx:1+.14*(1-j),sy:1-.1*(1-j),bulge:[-.5,1,.8,.12+.1*Math.sin(t*30)]}}}
+  // Four reps, each one deeper and rounder than the last.
+  const reps=Math.max(0,u)/.76*4,down=Math.sin(reps%1*Math.PI),n=Math.floor(reps),f=down>.45?n>1?5:4:3
+  return {sheet:'tech',f,size:fit('tech',3,tall),pose:{...still,sy:1-.05*down+.012*Math.sin(t*60)*down,sx:1+.03*down,bulge:f===3?[0,0,1,0]:[-.62,.95,.7,.05+.075*n+.04*Math.sin(t*22)]}}
+ }
+ if(ult==='friend'){
+  const sad=u>.46,sink=ease(.46,.56,u)
+  return {sheet:'friends',f:sad?1:0,size:fit('friends',0,tall),pose:{...still,sy:1+(sad?-.05*sink:.02*Math.sin(e*.5)),bend:sad?.05*sink:.04*Math.sin(e*.3)}}
+ }
+ if(ult==='bed'){
+  if(u<.56){const hit=ease(.42,.44,u)*(1-ease(.44,.54,u));return {sheet:'props',f:u<.42?0:1,size:fit('props',0,2.95),pose:{...still,sx:1+.05*hit,sy:1-.05*hit+.01*Math.sin(e*.5),rot:-.03*hit}}}
+  return {sheet:'friends',f:8,size:fit('friends',8,tall*.77),pose:{...still,dx:.02*Math.sin(t*40)}}
+ }
+ if(ult==='crowd'){
   // Casual: arrives in the pose, shrugs the crowd off with a flick.
   const nod=ease(cutIn,cutIn+8,e)*(1-ease(cutIn+8,cutIn+20,e)),flick=ease(92,97,e)*(1-ease(97,112,e))
-  return {sheet:ULT,f:6,size:2.85*big/462,pose:{...still,sx:1+.08*nod+.08*flick,sy:1-.1*nod+.05*flick,bend:.04*Math.sin(t*3)+.22*flick}}
+  return {sheet:'crowd',f:6,size:2.85*big/462,pose:{...still,sx:1+.08*nod+.08*flick,sy:1-.1*nod+.05*flick,bend:.04*Math.sin(t*3)+.22*flick}}
  }
  if(e<96){
   const chew=Math.sin(e*.95),grow=ease(cutIn,95,e)
-  return {sheet:ULT,f:7,size:2.46/414*(1+.1*grow),pose:{...still,sx:1+.05*chew+.08*grow,sy:1-.05*chew-.03*grow,dx:.03*Math.sin(e*2.1)*grow}}
+  return {sheet:'crowd',f:7,size:2.46/414*(1+.1*grow),pose:{...still,sx:1+.05*chew+.08*grow,sy:1-.05*chew-.03*grow,dx:.03*Math.sin(e*2.1)*grow}}
  }
  const pop=ease(96,100,e)*(1-ease(100,114,e))
- return {sheet:ULT,f:8,size:2.46*1.2/462,pose:{...still,sx:1+.12*pop,sy:1+.22*pop,dy:.35*pop}}
+ return {sheet:'crowd',f:8,size:2.46*1.2/462,pose:{...still,sx:1+.12*pop,sy:1+.22*pop,dy:.35*pop}}
 }
 const actors=[actor(0),actor(1)]
 // Three illustrated admirers, reused at several depths for a full stampede.
 const crowd=Array.from({length:12},(_,i)=>sprite(i%3===2?6:i%3===1?4.5:3.5))
 function drawCrowd(match:Match,t:number){
  const a=match.players[match.actor],q=match.players[1-match.actor],e=match.ultLength-match.ultimate
- const on=match.ultimate>0&&!eats(a)&&e>=cutIn
+ const on=match.ultimate>0&&kit(a).ult==='crowd'&&e>=cutIn
  crowd.forEach((s,i)=>{
   if(!on){s.hide();return}
   const dir=a.dir,kind=i%3,lane=(i%4)*.11-.12
@@ -240,14 +293,35 @@ function drawCrowd(match:Match,t:number){
    const side=[-1,1,-1][i],reach=[1.7,1.75,2.75][i],arrive=ease(cutIn+i*4,cutIn+16+i*4,e)
    const go=ease(90+i*3,108+i*5,e)**1.4,sx=a.x+side*mix(9,reach,arrive)
    const x=mix(sx,q.x+dir*9,go),waiting=arrive>.98&&go<=0
-   s.show({sheet:ULT,f:waiting?3+kind:kind,x,y:mix(a.y,q.y,ease(0,.5,go))+(waiting?.09*Math.abs(Math.sin(t*9+i*2)):.2*Math.abs(Math.sin(t*17+i))),
+   s.show({sheet:'crowd',f:waiting?3+kind:kind,x,y:mix(a.y,q.y,ease(0,.5,go))+(waiting?.09*Math.abs(Math.sin(t*9+i*2)):.2*Math.abs(Math.sin(t*17+i))),
     dir:go>0?dir:-side,size:.0062,pose:lean(waiting?0:.1,t*17+i)})
    return
   }
   const from=88+i*3.6,run=(e-from)/34
-  s.show({sheet:ULT,f:kind,x:mix(a.x-dir*(8+i%2),q.x+dir*11,run),y:mix(a.y,q.y,ease(.15,.55,run))+lane+.24*Math.abs(Math.sin(t*18+i*1.7)),
+  s.show({sheet:'crowd',f:kind,x:mix(a.x-dir*(8+i%2),q.x+dir*11,run),y:mix(a.y,q.y,ease(.15,.55,run))+lane+.24*Math.abs(Math.sin(t*18+i*1.7)),
    dir,size:.0056+.0003*(i%4),pose:lean(.14,t*18+i*1.7),alpha:run>0&&run<1?1:0})
  })
+}
+// Props and the friend, for the ultimates that need them.
+const scenery=sprite(2.5),guest=sprite(6)
+function drawScene(match:Match){
+ scenery.hide();guest.hide()
+ if(!match.ultimate)return
+ const a=match.players[match.actor],q=match.players[1-match.actor],ult=kit(a).ult,e=match.ultLength-match.ultimate,u=(e-cutIn)/(match.ultLength-cutIn)
+ if(u<0)return
+ const walk=(from:number,to:number,k:number,fast:number,slap:number)=>{
+  const f=u>slap?4:Math.floor(e*.22*fast)%2?3:5,hit=ease(slap,slap+.02,u)*(1-ease(slap+.03,slap+.1,u))
+  guest.show({sheet:'friends',f,x:mix(from,to,k),y:mix(a.y,q.y,k),dir:a.dir,size:.0063,pose:{...still,rot:f===4?0:.04,dy:f===4?0:.05*Math.abs(Math.sin(e*.35*fast)),sx:1+.12*hit,smear:.5*hit,smearY:1.7},alpha:1-ease(.97,1,u)})
+ }
+ if(ult==='bounce'&&u<.8)scenery.show({sheet:'tech',f:7,x:a.x,y:a.y,dir:1,size:fit('tech',7,3.6),pose:{...still,sy:mix(1.25,1,ease(0,.08,u))},alpha:ease(0,.06,u)*(1-ease(.74,.8,u))})
+ if(ult==='friend'){
+  if(u<.46)guest.show({sheet:'friends',f:2,x:mix(a.x+a.dir*6,a.x+a.dir*1.55,ease(0,.12,u)),y:a.y,dir:-a.dir,size:.0063,pose:{...still,sy:1+.02*Math.sin(e*.6),rot:.03*Math.sin(e*.3)}})
+  else walk(a.x+a.dir*1.55,q.x-a.dir*1.15,ease(.46,.68,u),1.2,.93)
+ }
+ if(ult==='bed'&&u>=.56){
+  scenery.show({sheet:'friends',f:6,x:a.x-a.dir*.8,y:a.y,dir:a.dir,size:fit('friends',6,1.5),pose:still,alpha:1-ease(.94,1,u)})
+  walk(a.x-a.dir*1.3,q.x-a.dir*1.25,ease(.56,.84,u),1.9,.9)
+ }
 }
 const lean=(rot:number,phase:number):Pose=>({f:0,rot:rot+.05*Math.sin(phase),sx:1,sy:1+.05*Math.sin(phase*2),bend:.08,smear:0,dx:0,dy:0,pivot:0,smearY:1.6})
 
@@ -266,6 +340,8 @@ export function react(events:Event[],match:Match){
   if(e.kind==='step'&&match.players[e.who].buff)shake=Math.max(shake,.17)
   if(e.kind==='gulp'||e.kind==='cookie')shake=Math.max(shake,.6)
   if(e.kind==='chew'||e.kind==='bite'||e.kind==='crumble')shake=Math.max(shake,.4)
+  if(e.kind==='shield'||e.kind==='boing')shake=Math.max(shake,.32)
+  if(e.kind==='slap'||e.kind==='overload')shake=Math.max(shake,.7)
   if(e.kind==='slam')shake=Math.max(shake,.4)
   if(e.kind==='bounce')shake=Math.max(shake,.3)
   if(e.kind==='ko')shake=1
@@ -288,9 +364,13 @@ export function draw(match:Match,clock:number,step=true,paint=true){
  let gx=(left+right)/2*.72,gy=Math.max(1.5,Math.min(high-.9,(high+low)/2+1.45)),speed=.12
  gy=Math.min(Math.max(gy,high+3-5.625/goal),Math.max(1.5,5.625/goal-3))
  if(ulting){
-  const close=eats(hero)?1:1-ease(86,100,e),wide=Math.min(1.35,17/(right-left+4))
+  const ult=kit(hero).ult,u=(e-cutIn)/(match.ultLength-cutIn)
+  const close=ult==='crowd'?1-ease(86,100,e):ult==='speech'?1-ease(.28,.42,u):ult==='friend'?1-ease(.44,.6,u):ult==='bed'?1-ease(.54,.68,u):1,wide=Math.min(1.35,17/(right-left+4))
   goal=mix(wide,1.85,close);gx=mix((left+right)/2,hero.x,close);gy=mix((low+high)/2+1.5,hero.y+1.35,close);speed=.14
-  if(eats(hero)&&e>96){goal=1.4;speed=.3}
+  if(ult==='cookie'&&e>96||ult==='bounce'&&u>.76){goal=1.4;speed=.3}
+  // Leave headroom for speech bubbles and the rep counter.
+  if((ult==='speech'||ult==='friend'||ult==='bounce')&&u>-.2){goal=Math.min(goal,1.5);gy=Math.max(gy,hero.y+2.35)}
+  if(ult==='bed'&&u<.54){goal=1.6;gy=hero.y+2.1}
  }else if(cook(match)){
   const p=cook(match)!
   if(p.belly){goal=1.75;gx=p.x;gy=p.y+1.4;speed=.13}
@@ -320,9 +400,8 @@ export function draw(match:Match,clock:number,step=true,paint=true){
  let amount=0,at=hero
  if(ulting){
   amount=.9*ease(4,20,e)*(1-ease(match.ultLength-10,match.ultLength,e))
-  if(eats(hero)){ur.a.value.set(0x35d6ff);ur.b.value.set(0x07235c)}
-  else{ur.a.value.set(0xff86b8);ur.b.value.set(0x8d1259)}
-  if(!eats(hero)&&e>100)at=foe
+  const [inner,outer]=staging[kit(hero).ult];ur.a.value.set(inner);ur.b.value.set(outer)
+  if(kit(hero).ult==='crowd'&&e>100)at=foe
  }else if(match.critical){
   amount=1;at=a.stun?a:b
   const on=match.freeze%6<3;ur.a.value.set(on?0xff2b2b:0xffd21f);ur.b.value.set(on?0x23000c:0x8c0f00)
@@ -346,7 +425,7 @@ export function draw(match:Match,clock:number,step=true,paint=true){
   l.mesh.visible=l.alpha>0;l.mesh.position.set(l.x,l.y-.1,0)
   const m=(l.mesh.material as T.ShaderMaterial).uniforms;m.alpha.value=l.alpha;m.dim.value=dim
  })
- drawCrowd(match,clock)
+ drawCrowd(match,clock);drawScene(match)
  if(!paint)return
  renderer.render(scene,camera)
  drawEffects(match,clock,project,zoom,e)

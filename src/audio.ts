@@ -1,14 +1,28 @@
 import type {Event,Match} from './game'
-import {wet,eats} from './characters'
+import {createMusic,type Song} from './music'
+import {wet,eats,kit} from './characters'
 // All sound is synthesised, so there are no audio files to load.
 let ctx:AudioContext|undefined,out:GainNode,noise:AudioBuffer
-let muted=false
-try{muted=localStorage.getItem('logbrawl-muted')==='1'}catch{/* private mode */}
-export const isMuted=()=>muted
+let muted=false,quiet=false,band:ReturnType<typeof createMusic>|undefined,wanted:Song|null=null
+try{muted=localStorage.getItem('logbrawl-muted')==='1';quiet=localStorage.getItem('logbrawl-music')==='off'}catch{/* private mode */}
+export const isMuted=()=>muted,isQuiet=()=>quiet
+export const asleep=()=>!ctx||ctx.state!=='running'
+export function toggleMusic(){
+ quiet=!quiet
+ try{localStorage.setItem('logbrawl-music',quiet?'off':'on')}catch{/* private mode */}
+ band?.enable(!muted&&!quiet)
+ return quiet
+}
+export function song(next:Song|null){wanted=next;band?.play(next)}
+export const duck=(on:boolean)=>band?.duck(on)
+export const push=(heat:number)=>band?.push(heat)
+// Three quick chords for the winner.
+export function fanfare(){[[392,494,587],[440,554,659],[494,622,740,988]].forEach((c,i)=>c.forEach(n=>{tone(n,n,i===2?1.1:.17,.13,'square',.1+i*.17);tone(n/2,n/2,i===2?1.1:.17,.1,'sawtooth',.1+i*.17)}))}
 export function toggleMute(){
  muted=!muted
  try{localStorage.setItem('logbrawl-muted',muted?'1':'0')}catch{/* private mode */}
  if(ctx)out.gain.setTargetAtTime(muted?0:.5,ctx.currentTime,.02)
+ band?.enable(!muted&&!quiet)
  return muted
 }
 export function build(context:BaseAudioContext){
@@ -17,13 +31,14 @@ export function build(context:BaseAudioContext){
  const gain=context.createGain();gain.gain.value=muted?0:.5;gain.connect(limit)
  const buffer=context.createBuffer(1,context.sampleRate,context.sampleRate),data=buffer.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
- return {gain,buffer}
+ return {gain,buffer,limit}
 }
 // Browsers only allow sound after a key press or click.
 export function wake(){
  if(ctx){if(ctx.state==='suspended')void ctx.resume();return}
  if(typeof AudioContext==='undefined')return
  ctx=new AudioContext();const made=build(ctx);out=made.gain;noise=made.buffer
+ band=createMusic(ctx,made.limit,noise);band.enable(!muted&&!quiet);band.play(wanted)
 }
 function tone(from:number,to:number,len:number,vol:number,type:OscillatorType='sine',delay=0){
  if(!ctx||muted)return
@@ -73,6 +88,21 @@ export function play(events:Event[],match:Match){
    case 'rise':wet(p)?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
    case 'slam':splash(.9);tone(120,38,.3,.6);break
    case 'splash':splash(.9);break
+   case 'shield':tone(1300,700,.16,.3,'square');hiss(5200,2600,.14,.3,3);break
+   case 'firewall':[520,780,1040].forEach((n,i)=>tone(n,n,.09,.2,'square',i*.05));break
+   case 'throw':hiss(600,2800,.18,.34,1.5);break
+   case 'sleep':tone(420,120,.8,.3);tone(300,90,1,.2,'triangle',.1);break
+   case 'stunned':[900,1200,1000,1350].forEach((n,i)=>tone(n,n*.98,.12,.14,'triangle',i*.09));break
+   case 'stir':hiss(700,300,.05,.12);break
+   case 'boing':tone(130,420,.2,.42);tone(420,190,.14,.26,'sine',.17);break
+   case 'overload':tone(60,190,.5,.9);hiss(900,3800,.4,.4);break
+   case 'ditched':tone(330,311,.3,.24,'triangle');tone(277,220,.7,.24,'triangle',.3);break
+   case 'slap':hiss(4200,900,.12,1,.8);tone(700,160,.09,.5,'square');break
+   case 'taunt':
+    if(p.id==='ethan'){tone(2300,2380,.12,.2,'square');tone(2300,2420,.34,.2,'square',.17)}
+    else if(p.id==='sam')[0,1,2,3,4,5].forEach(i=>{tone([330,392,440,392,523,440][i],[330,392,440,392,523,440][i],.1,.13,'square',i*.13);hiss(7000,6000,.03,.14,1,'highpass',i*.13)})
+    else{tone(300,460,.12,.2,'triangle');tone(460,620,.16,.2,'triangle',.12)}
+    break
    case 'inhale':hiss(260,2400,1.35,.6,1.6);hiss(900,4200,1.3,.2,3);tone(90,210,1.3,.16,'sawtooth');break
    case 'gulp':tone(420,85,.22,.7);tone(160,60,.2,.5,'triangle',.12);break
    case 'chew':for(let i=0;i<3;i++)hiss(2400,600,.06,.6,1,'bandpass',i*.055);tone(150,80,.1,.4);break
@@ -86,7 +116,9 @@ export function play(events:Event[],match:Match){
     hiss(300,5200,.7,.42,1.2);[262,330,392,523].forEach((n,i)=>tone(n,n*1.01,.3,.2,'sawtooth',i*.06));tone(70,48,.75,.6)
     break
    case 'ultgo':
-    if(eats(p))for(let i=0;i<9;i++)hiss(1900,700,.05,.42,1.5,'bandpass',i*.155)
+    if(kit(p).ult==='speech')for(let i=0;i<22;i++)tone(150+60*Math.sin(i*2.3),140+50*Math.sin(i*1.7),.11,.16,'sawtooth',.1+i*.125)
+    else if(kit(p).ult==='bounce')for(let i=0;i<4;i++){tone(90,60,.3,.5,'triangle',.1+i*.54);hiss(400,1200,.2,.2,1,'bandpass',.3+i*.54)}
+    else if(eats(p))for(let i=0;i<9;i++)hiss(1900,700,.05,.42,1.5,'bandpass',i*.155)
     else [659,784,988].forEach((n,i)=>tone(n,n*1.03,.2,.13,'triangle',.05+i*.1))
     break
    case 'burst':splash(1.2);tone(85,28,.8,.9);[196,294,392,587].forEach(n=>tone(n,n*1.5,.7,.13,'sawtooth'));break

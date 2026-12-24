@@ -13,6 +13,12 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  page.on('requestfailed',r=>errors.push(r.url()))
+ // Two pretend PS5 pads: window.pads[i].press(button) and .stick(x,y) stand in for thumbs.
+ await page.addInitScript(()=>{
+  const make=index=>({index,id:'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',mapping:'standard',connected:true,timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0})),
+   vibrationActuator:{playEffect(type,o){(window.rumbles??=[]).push([index,o.strongMagnitude]);return Promise.resolve('complete')}},on:false})
+  window.pads=[make(0),make(1),make(2)];navigator.getGamepads=()=>window.pads.map(p=>p.on?p:null)
+ })
  await page.goto(server.resolvedUrls.local[0])
  // Keep a handle on the live match so checks can read it.
  await page.evaluate(async()=>{
@@ -101,5 +107,34 @@ try{
  await wait(40);await k.press('KeyH')
  const ate=await page.waitForFunction(()=>window.match.players[1].eaten>0||!window.match.players[0].inhale&&window.match.players[0].inhaleWait>0,null,{timeout:20000});if(ate&&await page.evaluate(()=>window.match.players[1].eaten>0)){await wait(500);await shot('eaten');await until(()=>window.match.players[1].cookie>0);await wait(500);await shot('cookie');pass('eaten and turned into a cookie')}else pass('CPU got away from the inhale')
  await k.press('Escape');await wait(500);await page.click('#change');await shows('#fighters');pass('change fighters from pause')
+ // ---- PS5 controllers only from here on
+ await k.press('KeyG');await shows('#home')
+ const press=async(i,b,ms=90)=>{await page.evaluate(([i,b])=>{pads[i].buttons[b]={pressed:true,value:1}},[i,b]);await wait(ms);await page.evaluate(([i,b])=>{pads[i].buttons[b]={pressed:false,value:0}},[i,b]);await wait(90)}
+ const stick=(i,x,y=0,rx=0,ry=0)=>page.evaluate(([i,...a])=>{pads[i].axes=a},[i,x,y,rx,ry])
+ await page.evaluate(()=>{pads[0].on=pads[1].on=pads[2].on=true});await wait(200)
+ assert.match(await page.textContent('#padline'),/press any button/);await press(0,0);assert.match(await page.textContent('#toast'),/PS5 pad joined as Player 1/)
+ await press(1,5);await wait(100);assert.match(await page.textContent('#padline'),/P1.*P2/);await shot('pads-home')
+ await press(2,0);assert.match(await page.textContent('#toast'),/Both seats/)
+ await page.evaluate(()=>document.activeElement?.blur());await press(0,13);await press(0,13);await press(1,0);await shows('#fighters');pass('pads join and drive the main menu')
+ // P1 goes right twice to Nathan, P2 down and across to whoever is there. Both choose at once.
+ await press(0,14);await press(0,15);await press(0,15);await stick(1,1);await wait(120);await stick(1,0);await wait(80);await press(1,15);await shot('pads-select')
+ const names=await page.evaluate(()=>[0,1].map(i=>document.querySelector('#side'+i+' h2').textContent));assert.equal(names[0],'Nathan');assert.equal(names[1],'Owen')
+ await press(0,0);await press(1,0);await shows('#stages');await wait(300);await press(1,0);await begun()
+ assert.deepEqual(await page.evaluate(()=>window.match.players.map(p=>p.id)),['nathan','owen'])
+ await wait(300);await stick(0,1);await wait(350);await stick(0,0);assert.ok((await me()).x>-2.3);await press(0,0);assert.ok((await me()).y>0||(await me()).move==='');await wait(900)
+ await prime('m.players.forEach((p,i)=>Object.assign(p,{x:i?.65:-.65,y:0,vx:0,vy:0,damage:0,stun:0}))');await wait(40);await press(0,2);await until(()=>window.match.players[1].damage>0);assert.ok(await page.evaluate(()=>window.rumbles.some(r=>r[0]===1)));pass('pads fight and rumble')
+ // Pull the plug on Player 1: the game waits, and Player 2 never swaps bodies.
+ await page.evaluate(()=>{pads[0].on=false});await shows('#modal.pause');assert.match(await page.textContent('#toast'),/Player 1.*disconnected/);await wait(500);await shot('pads-lost')
+ await page.evaluate(()=>{pads[0].on=true});await wait(150);assert.match(await page.textContent('#toast'),/reconnected/);await press(0,9);assert.equal(await page.isVisible('#modal'),false);await press(1,9);assert.ok(await page.isVisible('#modal'));await wait(500);await press(1,1);assert.equal(await page.isVisible('#modal'),false);pass('unplug, reconnect, Options pauses and resumes')
+ // Every new ultimate, by pressing triangle
+ for(const [first,second,name] of [['nathan','sam','Nathan'],['owen','ip','Owen'],['jovin','ethan','Jovin'],['ethan','jovin','Ethan']]){
+  await page.evaluate(([a,b])=>{window.prime=m=>{m.players.forEach((p,i)=>Object.assign(p,{id:i?b:a,x:i?2.4:-2.4,y:0,vx:0,vy:0,meter:i?0:100,damage:20,stun:0,move:'',guard:0,locked:0,lockKind:'',bounce:0,stocks:3,respawn:0,hang:0,climb:0,dodge:0,defense:0,ground:true,taunt:0}));m.freeze=0;m.balls=[]}},[first,second])
+  await wait(150);await press(0,3);await page.waitForSelector('#arena[data-ultimate="'+name+'"]');await wait(480);await shot('ult-'+name+'-1')
+  await until(()=>window.match.ultLength-window.match.ultimate>118||!window.match.ultimate);await shot('ult-'+name+'-2');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});await wait(350);await shot('ult-'+name+'-3')
+ }
+ assert.equal(await page.evaluate(()=>window.match.players[1].lockKind),'slap');pass('all four new ultimates')
+ await prime('m.freeze=0;Object.assign(m.players[1],{id:"sam",locked:0,lockKind:"",x:.6,y:0,vx:0,vy:0,damage:210,stocks:1,stun:0,guard:0});Object.assign(m.players[0],{id:"nathan",x:-1,y:0,vx:0,vy:0,move:"",stun:0})')
+ await wait(60);await stick(0,0,0,1,0);await until(()=>window.match.critical>0);await stick(0,0);await until(()=>window.match.winner===0);pass('right-stick smash takes the match')
+ await shows('#modal.end');await wait(700);await shot('results-new');await press(0,15);await press(0,0);await shows('#fighters')
  assert.deepEqual(errors,[]);console.log('Browser checks passed')
 }finally{await browser?.close();await server.close()}

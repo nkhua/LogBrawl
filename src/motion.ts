@@ -1,4 +1,4 @@
-import type {MoveId} from './moves.ts'
+import type {Move,MoveId} from './moves.ts'
 import {kit} from './characters.ts'
 import type {Fighter} from './game.ts'
 
@@ -16,7 +16,7 @@ const base:Pose={f:0,rot:0,sx:1,sy:1,bend:0,smear:0,dx:0,dy:0,pivot:0,smearY:1.6
 // while everything else eases, so anticipation, contact and follow-through stay readable.
 type Key=[number,number,number,number,number,number,number,number,number]
 type Clip={keys:Key[],pivot?:number,smearY?:number}
-type Clips=Record<MoveId,Clip>
+type Clips=Record<Exclude<MoveId,'throw'>,Clip>&{throw?:Clip}
 const turn=2*Math.PI
 const sam:Clips={
  jab1:{smearY:1.1,keys:[[0,9,-.12,.92,1.06,-.12,0,-.08,0],[3,9,-.05,.95,1.03,0,0,0,0],[4,9,.13,1.1,.95,.16,.35,.14,0],[8,9,.05,1,1,.05,.05,.05,0],[16,0,0,1,1,0,0,0,0]]},
@@ -43,7 +43,25 @@ const ip:Clips={
  up:{pivot:1.2,keys:[[0,1,0,1.2,.7,0,0,0,0],[3,15,.1,.74,1.36,0,0,0,.1],[9,15,-.08,.84,1.18,0,0,0,.05],[16,15,0,1,1,0,0,0,0],[22,3,0,1,1,0,0,0,0],[28,3,0,1,1,0,0,0,0]]},
 }
 // Keyed by character id. A new fighter needs one clip per move.
-const clips:Record<string,Clips>={sam,ip}
+// Everyone else shares one brawler base and swaps in what makes them different.
+const base16:Clips={...ip,
+ low:{smearY:.6,keys:[[0,1,0,1.06,.9,0,0,0,0],[5,1,-.1,1.12,.8,-.1,0,-.12,0],[6,13,.06,1.16,.86,.06,.5,.12,0],[11,13,.02,1.05,.92,.03,.15,.1,0],[17,1,0,1.05,.92,0,0,0,0],[27,0,0,1,1,0,0,0,0]]},
+ nair:{pivot:1.3,smearY:1.7,keys:[[0,2,-.1,.95,1.05,0,0,0,0],[4,9,-.2,.92,1.06,-.1,0,0,0],[5,10,.14,1.14,.96,.08,.7,.1,0],[13,10,.08,1.04,.98,.05,.15,.05,0],[20,3,.05,1,1,0,0,0,0],[30,3,0,1,1,0,0,0,0]]},
+ dair:sam.dair,dash:sam.dash}
+const slam:Clip={pivot:1.1,keys:[[0,2,0,.95,1.05,0,0,0,.05],[5,1,-.2,1.16,.78,0,0,0,.35],[9,1,-.1,1.2,.74,0,0,0,.38],[10,1,0,.94,1.14,0,0,0,0],[26,1,0,1,1.06,0,0,0,0],[27,1,0,1.3,.66,0,0,0,0],[38,0,0,1,1,0,0,0,0]]}
+const clips:Record<string,Clips>={sam,ip,
+ nathan:{...base16,jab1:{...ip.jab1,smearY:1.8},jab2:{...ip.jab2,smearY:1.8},jab3:{...ip.jab3,smearY:1.8},heavy:{...ip.heavy,smearY:1.8}},
+ owen:{...base16,dair:slam,jab1:{smearY:1.75,keys:[[0,8,-.1,.95,1.04,-.1,0,-.08,0],[4,10,.04,1.06,.97,.08,.2,.1,0],[9,11,.02,1,1,0,0,.05,0],[19,0,0,1,1,0,0,0,0]]},
+  nair:{pivot:1.2,keys:[[0,1,0,1.1,.86,0,0,0,0],[5,3,.1,1.16,.96,0,0,0,.05],[17,3,-.08,1.1,.98,0,0,0,0],[23,3,0,1,1,0,0,0,0],[30,3,0,1,1,0,0,0,0]]}},
+ jovin:{...base16,
+  jab1:{pivot:0,smearY:1.1,keys:[[0,1,-.05,1.05,.92,0,0,0,0],[3,1,-.08,1.06,.9,0,0,-.05,0],[4,2,.1,1.08,.98,.1,.2,.14,.02],[9,2,.03,1,1,0,0,.06,0],[14,0,0,1,1,0,0,0,0]]},
+  jab2:{smearY:1,keys:[[0,12,-.12,.94,1.04,-.1,0,-.05,0],[4,13,.04,1.14,.95,.05,.5,.16,0],[9,13,0,1.02,1,0,.08,.08,0],[14,12,0,1,1,0,0,0,0],[19,0,0,1,1,0,0,0,0]]},
+  jab3:{smearY:1,keys:[[0,8,-.2,.95,1,-.2,0,-.14,0],[5,8,-.26,1.06,.88,-.24,0,-.16,0],[6,13,.1,1.2,.92,.1,.7,.3,0],[11,13,.04,1.06,.98,.03,.15,.2,0],[19,12,0,1,1,0,0,.05,0],[30,0,0,1,1,0,0,0,0]]},
+  heavy:{smearY:1,keys:[[0,8,0,1,1,0,0,0,0],[6,8,-.2,1.08,.86,-.28,0,-.24,0],[10,8,-.26,1.12,.82,-.34,0,-.28,0],[12,12,-.05,.92,1.08,0,0,0,.04],[13,13,.06,1.3,.9,.08,1.1,.5,0],[18,13,.03,1.12,.96,.04,.4,.4,0],[27,12,0,1,1,0,0,.15,0],[39,0,0,1,1,0,0,0,0]]},
+  nair:{pivot:1.1,smearY:1,keys:[[0,2,0,.95,1.05,0,0,0,0],[4,2,-.16,.94,1.06,0,0,0,0],[5,13,-.12,1.14,.98,0,.3,.05,.1],[13,13,.08,1.05,1,0,.1,0,.05],[20,3,0,1,1,0,0,0,0],[28,3,0,1,1,0,0,0,0]]},
+  throw:{smearY:1.9,keys:[[0,8,-.05,1.02,.97,-.08,0,-.05,0],[4,9,-.2,.96,1.05,-.2,0,-.12,0],[7,9,-.26,.95,1.06,-.26,0,-.14,0],[8,10,.1,1.08,.97,.14,.3,.14,0],[10,11,.12,1.06,.97,.12,.2,.14,0],[17,11,.03,1,1,.02,0,.05,0],[26,0,0,1,1,0,0,0,0]]}},
+ ethan:{...base16,dair:slam,jab1:{smearY:1.6,keys:[[0,8,-.08,.96,1.03,-.08,0,-.06,0],[4,10,0,1.02,1,.04,.05,.02,0],[9,9,0,1,1,0,0,0,0],[17,0,0,1,1,0,0,0,0]]},jab2:{...ip.jab2,smearY:1.7},heavy:{...ip.heavy,smearY:1.7}},
+}
 function play(clip:Clip,t:number):Pose{
  const k=clip.keys
  let i=0
@@ -66,13 +84,16 @@ export function poseFor(p:Fighter,clock=0):Pose{
   const t=84-p.inhale,wind=ease(0,7,t)*(1-ease(8,12,t)),on=ease(9,14,t)*ease(0,8,p.inhale),shake=s(clock*70)*on
   return {...base,f:t<9?8:11,rot:-.16*wind+.03*on+.012*shake,sx:1+.05*on,sy:1-.04*on+.012*shake,bend:-.2*wind,dx:.02*shake,bulge:[t<9?.35:.62,t<9?1.9:1.62,.62,.34*on+.03*shake]}
  }
+ if(p.locked)return {...base,f:14,pivot:0,rot:.07*s(clock*9),sy:1+.02*s(clock*18)}
+ if(p.defense)return {...base,f:1,sx:1.04,sy:.96+.01*s(clock*30)}
+ if(p.taunt){const k=Math.abs(s(p.taunt*.22));return {...base,sx:1.03-.05*k,sy:.97+.05*k,rot:.03*s(p.taunt*.22)}}
  if(p.dodge){
   const u=1-p.dodge/24
   if(!p.dodgeX)return {...base,f:p.ground?1:3,sx:1-.35*s(u*Math.PI),sy:1+.06*s(u*Math.PI)}
   return {...base,f:1,pivot:.95,rot:turn*ease(0,.85,u)*Math.sign(p.dodgeX)*p.dir,sx:.94,sy:.94}
  }
  if(p.move){
-  const m=kit(p).moves[p.move],pose=play((clips[p.id]??sam)[p.move],p.t)
+  const m=kit(p).moves[p.move] as Move,pose=play(clips[p.id][p.move]??sam.jab1,p.t)
   if(p.charge&&p.t===m.charge){
    // Tremble harder as the charge builds.
    const c=p.charge/54
@@ -96,3 +117,10 @@ export function poseFor(p:Fighter,clock=0):Pose{
  return {...base,sy:1+.013*breath,sx:1-.007*breath,bend:.012*s(clock*1.7)}
 }
 export const frameFor=(p:Fighter)=>poseFor(p).f
+
+// Sleep cels: nodding off, slumping, asleep, waking. A rival starts drifting during the speech itself.
+export function sleepStage(p:Fighter,speech=-1){
+ if(!p.stocks)return -1
+ if(p.locked&&p.lockKind==='speech')return p.locked<=20?3:2
+ return speech<.3?-1:speech<.52?0:speech<.76?1:2
+}

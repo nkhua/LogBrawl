@@ -2,7 +2,7 @@ import type {Input,Match,Fighter} from './game.ts'
 import {kit,eats} from './characters.ts'
 
 export type Level=0|1|2
-export const newBrain=()=>({wait:0,x:0,down:false,up:false,hold:0,reacted:false})
+export const newBrain=()=>({wait:0,seen:0,x:0,down:false,up:false,hold:0,reacted:false})
 // [ticks between decisions, chance to swing in range, chance to dodge, chance to follow up]
 const skill=[[30,.34,.05,.25],[17,.5,.22,.55],[9,.72,.5,.85]]
 const sign=Math.sign,abs=Math.abs
@@ -20,6 +20,9 @@ export function think(m:Match,i:number,level:Level):Input{
  const [pace,swing,evade,follow]=skill[level]
  const none:Input={x:0}
  if(m.freeze||m.ultimate||p.stun)return none
+ if(p.locked)return {x:0,hit:m.random()<.02+level*.035}
+ if(p.bounce)return {x:sign(q.x-p.x)}
+ if(p.defense)return none
  if(p.respawn)return {x:0,jump:p.respawn<100}
  if(p.hang||!p.ground&&(abs(p.x)>m.edge||p.y<-.1))return recover(p)
  const dx=q.x-p.x,gap=abs(dx),dy=q.y-p.y,face=sign(dx)||1
@@ -31,24 +34,34 @@ export function think(m:Match,i:number,level:Level):Input{
   return {x:run,hit:m.random()<.04+level*.05,jump:gap<2&&m.random()<.05}
  }
  if(p.move){
-  const chain=kit(p).moves[p.move].next
+  const chain=(kit(p).moves[p.move]!).next
   if(b.hold)b.hold--
   return {x:0,hold:b.hold>0,hit:!!chain&&p.connected>0&&p.t%5===0&&m.random()<follow}
  }
+ // Stay out of a bouncing Owen's way.
+ if(q.bounce){
+  const run=abs(p.x-face*1.5)>m.edge-1?face:-face
+  return {x:gap<4?run:0,dodge:gap<2.3&&m.random()<evade*.25,jump:gap<2.6&&dy<-.5&&m.random()<.04}
+ }
+ // Dodge, jump or block an incoming football.
+ const ball=m.balls.find(o=>o.owner!==i&&(p.x-o.x)*o.vx>0&&abs(p.x-o.x)<3&&abs(p.y+1.2-o.y)<1.2)
+ if(ball&&!b.seen){b.seen=20;if(m.random()<evade+.15)return kit(p).firewall&&!p.defenseWait?{x:0,down:true,special:true}:m.random()<.5?{x:0,jump:true}:{x:0,dodge:true}}
+ if(b.seen)b.seen--
  // React once to each swing instead of rerolling every tick.
  if(!q.move&&!q.inhale)b.reacted=false
  else if(!b.reacted&&gap<2.6&&abs(dy)<2&&q.t>=(level===2?2:5)){
   b.reacted=true
-  if(m.random()<evade)return {x:m.random()<.5?-face:face,dodge:true}
+  if(m.random()<evade)return kit(p).firewall&&p.ground&&!p.defenseWait&&m.random()<.4?{x:0,down:true,special:true}:{x:m.random()<.5?-face:face,dodge:true}
  }
  if(q.inhale&&q.inhale<74&&(q.x-p.x)*q.dir<0&&gap<6){
   if(!b.reacted){b.reacted=true;if(m.random()<evade*1.4)return {x:-face,dodge:true}}
   return {x:m.random()<.3+level*.3?-face:0,jump:level>0&&m.random()<.03}
  }
  if(eats(p)&&p.buff&&!p.ate&&!p.inhaleWait&&!q.respawn&&!q.guard&&!q.hang&&gap>1.2&&gap<4.4&&abs(dy)<1.2&&abs(q.x)<m.edge&&m.random()<.012+level*.012)return {x:0,ult:true}
- if(p.meter>=100&&!p.buff&&(eats(p)||q.damage>35||p.damage>90)&&m.random()<.03+level*.03)return {x:0,ult:true}
+ if(p.meter>=100&&!p.buff&&(eats(p)||kit(p).ult==='bounce'||q.damage>35||p.damage>90)&&m.random()<.03+level*.03)return {x:0,ult:true}
  if(b.wait-->0)return keep(p,b.x,b.down,m.edge)
  b.wait=Math.round(pace*(.6+m.random()*.8));b.down=false
+ if(q.respawn>110&&p.ground&&m.random()<.25)return {x:0,taunt:true}
  const away=q.respawn||q.guard||q.hang||abs(q.x)>m.edge+.2
  if(away){
   // Wait on the log near them rather than chasing off it.
@@ -61,6 +74,7 @@ export function think(m:Match,i:number,level:Level):Input{
   b.x=0
   if(!p.ground)return {x:face,hit:true}
   const roll=m.random(),kill=q.damage>75
+  if(q.locked){b.hold=q.locked>70?30:0;return {x:face,hit:true,hold:b.hold>0}}
   if(kill&&roll<.55||roll<.16){b.hold=level&&q.stun?Math.floor(m.random()*24):0;return {x:face,hit:true,hold:b.hold>0}}
   if(roll<.42)return {x:0,down:true,hit:true}
   return {x:0,hit:true}
@@ -69,6 +83,7 @@ export function think(m:Match,i:number,level:Level):Input{
   return p.ground?{x:gap>.5?face:0,jump:true,up:true}:{x:face,up:true,hit:true}
  }
  if(!p.ground&&gap<.9&&dy<-1&&dy>-4&&abs(p.x+p.vx*.5)<m.edge-1&&m.random()<swing*.6)return {x:0,down:true,hit:true}
+ if(kit(p).moves.throw&&p.ground&&abs(dy)<.9&&gap>2.3&&gap<7&&m.random()<swing*.6){b.x=0;return {x:0,hit:true}}
  if(p.ground&&abs(dy)<.8&&gap>2.2&&gap<4.6&&abs(p.x+face*3.2)<m.edge-.6&&m.random()<swing*.42)return {x:face,special:true}
  // Easier opponents hesitate and sometimes back off.
  b.x=near?m.random()<.4?-face:0:m.random()<.14-level*.05?0:face

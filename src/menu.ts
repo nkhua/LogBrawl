@@ -2,6 +2,7 @@ import {roster,character} from './characters'
 import {stages} from './stages'
 import {headStyle,lookOf,paintFighter} from './looks'
 import {ui} from './audio'
+import {glyph,type Kind} from './controllers'
 
 // Title, fighter select and map select. Lists come straight from roster and stages.
 export type Act='left'|'right'|'up'|'down'|'ok'|'back'|'alt'
@@ -11,7 +12,7 @@ const el=(id:string)=>document.getElementById(id)!
 const levels=['Easy','Normal','Hard']
 const random='random'
 
-export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):void,controls():void,sound():boolean,thumbs():Promise<Record<string,string>>}){
+export function createMenu(on:{pad(i:number):{kind?:Kind,name:string},start(c:Choice):void,preview(stage:string|null):void,controls():void,sound():boolean,music():boolean,thumbs():Promise<Record<string,string>>}){
  let screen:Screen='home',timer=0
  const choice:Choice={solo:true,level:1,fighters:['sam','ip'],stage:'falls'}
  const cells=[...roster.map(c=>c.id),random],maps=[...stages.map(s=>s.id),random]
@@ -26,7 +27,8 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
   const s=stages.find(s=>s.id===id)
   return '<button data-i="'+i+'"><i'+(s?' data-map="'+s.id+'"':' class="dice"')+'>'+(s?'':'?')+'</i><b>'+(s?s.name:'Random')+'</b></button>'
  }).join('')
- el('roster').style.setProperty('--n',String(Math.min(6,cells.length)))
+ const columns=cells.length<=4?cells.length:cells.length<=8?4:5
+ el('roster').style.setProperty('--n',String(columns))
  el('maps').style.setProperty('--n',String(Math.min(4,maps.length)))
 
  function show(next:Screen){
@@ -38,6 +40,14 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
    drawMaps()
   }else on.preview(null)
   if(next==='fighters')drawFighters()
+  drawHome()
+ }
+ const any=()=>on.pad(0).kind??on.pad(1).kind
+ const key=(k:Kind,b:'south'|'east'|'north'|'share')=>'<kbd>'+glyph(k,b)+'</kbd>'
+ function drawHome(){
+  const names=[0,1].map(i=>on.pad(i).name&&'<b class="'+(i?'blue':'')+'">P'+(i+1)+'</b> '+on.pad(i).name).filter(Boolean)
+  el('padline').innerHTML=names.length?names.join(' &nbsp; ')+(names.length<2?' &nbsp; Second player: press any button on another pad':''):'Controller? Connect it by Bluetooth or USB, then press any button.'
+  const k=any();el('mapkeys').innerHTML=k?'Move'+key(k,'south')+'fight'+key(k,'east')+'back':'<kbd>A</kbd><kbd>D</kbd> move <kbd>F</kbd> fight <kbd>G</kbd> back'
  }
  // Whose turn it is: with one human, P1 picks for the CPU after themselves.
  const active=()=>locked[0]?1:0
@@ -49,7 +59,8 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
   for(const i of [0,1]){
    const side=el('side'+i),id=cells[at[i]],waiting=choice.solo&&i===1&&!locked[0],c=id===random?null:character(id)
    side.classList.toggle('ready',locked[i]);side.classList.toggle('waiting',waiting)
-   side.querySelector('em')!.textContent=i?choice.solo?'CPU':'Player 2':'Player 1'
+   const pad=on.pad(i).name
+   side.querySelector('em')!.textContent=(i?choice.solo?'CPU':'Player 2':'Player 1')+(pad&&!(i&&choice.solo)?' · '+pad:'')
    side.querySelector('h2')!.textContent=c?c.name:'Random'
    side.querySelector('p')!.textContent=c?c.title:'Anyone could turn up'
    const canvas=side.querySelector('canvas')!
@@ -60,7 +71,9 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
   }
   el('level').hidden=!choice.solo;el('level').textContent='CPU level: '+levels[choice.level]
   el('ask').textContent=choice.solo?locked[0]?'Choose your opponent':'Choose your fighter':'Choose your fighters'
-  el('keys').innerHTML=choice.solo?'<kbd>A</kbd><kbd>D</kbd> move <kbd>F</kbd> pick <kbd>G</kbd> back <kbd>R</kbd> CPU level'
+  const k0=on.pad(0).kind,k1=on.pad(1).kind,k=any()
+  const hint=(i:number,kind:Kind|undefined)=>'<b class="'+(i?'blue':'')+'">P'+(i+1)+'</b> '+(kind?key(kind,'south')+'pick'+key(kind,'east')+'undo':i?'<kbd>←</kbd><kbd>→</kbd> <kbd>J</kbd> pick <kbd>K</kbd> undo':'<kbd>A</kbd><kbd>D</kbd> <kbd>F</kbd> pick <kbd>G</kbd> undo')
+  el('keys').innerHTML=k?choice.solo?key(k,'south')+'pick'+key(k,'east')+'back'+key(k,'north')+'CPU level':hint(0,k0)+' &nbsp; '+hint(1,k1)+(k0&&k1?' &nbsp; '+key(k,'share')+'swap pads':''):choice.solo?'<kbd>A</kbd><kbd>D</kbd> move <kbd>F</kbd> pick <kbd>G</kbd> back <kbd>R</kbd> CPU level'
    :'<b>P1</b> <kbd>A</kbd><kbd>D</kbd> <kbd>F</kbd> pick <kbd>G</kbd> undo &nbsp; <b class="blue">P2</b> <kbd>←</kbd><kbd>→</kbd> <kbd>J</kbd> pick <kbd>K</kbd> undo'
  }
  function drawMaps(){
@@ -100,6 +113,9 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
  el('local').onclick=()=>open(false)
  el('controls').onclick=()=>{ui('ok');on.controls()}
  const label=(muted:boolean)=>{el('sound').textContent='Sound: '+(muted?'off':'on')}
+
+ const tunes=(quiet:boolean)=>{el('tunes').textContent='Music: '+(quiet?'off':'on')}
+ el('tunes').onclick=()=>{tunes(on.music());ui('ok')}
  el('sound').onclick=()=>{label(on.sound());ui('ok')}
  el('level').onclick=e=>{level();(e.currentTarget as HTMLElement).blur()}
  for(const b of document.querySelectorAll<HTMLElement>('.back'))b.onclick=()=>act('back',locked[1]?1:0)
@@ -123,7 +139,7 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
    if(a==='ok')lock(s)
    else if(a==='back')back(who)
    else if(a==='alt'){if(choice.solo)level()}
-   else if(!locked[s]){at[s]=step(cells,at[s],a,6);ui('move');drawFighters()}
+   else if(!locked[s]){at[s]=step(cells,at[s],a,columns);ui('move');drawFighters()}
   }else if(screen==='stages'){
    if(a==='ok')go()
    else if(a==='back'){locked[0]=locked[1]=false;ui('move');show('fighters')}
@@ -131,6 +147,6 @@ export function createMenu(on:{start(c:Choice):void,preview(stage:string|null):v
   }
  }
  show('home')
- return {act,label,get screen(){return screen},home:()=>show('home'),fighters(){locked[0]=locked[1]=false;show('fighters')},
+ return {act,label,tunes,refresh(){drawHome();if(screen==='fighters')drawFighters()},get screen(){return screen},home:()=>show('home'),fighters(){locked[0]=locked[1]=false;show('fighters')},
   twoHumans:()=>!choice.solo,nextUnlocked:()=>locked[0]?1:0}
 }

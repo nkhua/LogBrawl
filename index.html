@@ -1,15 +1,15 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Log Brawl • Timber Falls</title><link rel="stylesheet" href="/src/style.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Log Brawl • Timber Falls</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f0b45c' stroke='%23542a18' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23a9632c' stroke-width='3'/%3E%3C/svg%3E"><link rel="stylesheet" href="/src/style.css"></head>
 <body><main>
 <section id="arena" hidden>
-<div id="clock"></div><button id="pause" aria-label="Pause">Ⅱ</button>
-<div id="tags"></div><div id="fx"></div><div id="hud"></div>
-
-<div id="count"></div>
+<div id="fx"></div><div id="tags"></div>
+<div id="clock"></div><button id="mute" class="corner" aria-label="Mute sound"></button><button id="pause" class="corner" aria-label="Pause">Ⅱ</button>
+<div id="hud"></div><div id="hint"></div>
+<div id="count" aria-live="polite"></div>
 </section>
 <section id="home" aria-label="Log Brawl">
 <button class="pick" id="sam">SAM<small></small></button>
 <button class="pick" id="ip">IP<small></small></button>
-<div id="actions"><button class="gold" id="solo">VS CPU</button><button id="local">2 PLAYERS</button><button class="help">Controls</button></div>
+<div id="actions"><button class="gold" id="solo">VS CPU</button><button class="help" id="level"></button><button id="local">2 PLAYERS</button><button class="help" id="controls">Controls</button></div>
 </section>
-<section id="modal" hidden><article><h1></h1><div id="info"></div><button class="gold" id="resume"></button><button id="again">Rematch</button><button id="back">Main menu</button></article></section>
+<section id="modal" hidden><article><h1></h1><div id="info"></div><div id="choices"><button class="gold" id="resume"></button><button id="again">Rematch</button><button id="back">Main menu</button></div></article></section>
 </main><script type="module" src="/src/main.ts"></script></body></html>

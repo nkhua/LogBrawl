@@ -1,0 +1,88 @@
+import type {Event,Match} from './game'
+// All sound is synthesised, so there are no audio files to load.
+let ctx:AudioContext|undefined,out:GainNode,noise:AudioBuffer
+let muted=false
+try{muted=localStorage.getItem('logbrawl-muted')==='1'}catch{/* private mode */}
+export const isMuted=()=>muted
+export function toggleMute(){
+ muted=!muted
+ try{localStorage.setItem('logbrawl-muted',muted?'1':'0')}catch{/* private mode */}
+ if(ctx)out.gain.setTargetAtTime(muted?0:.5,ctx.currentTime,.02)
+ return muted
+}
+export function build(context:BaseAudioContext){
+ const limit=context.createDynamicsCompressor()
+ limit.threshold.value=-14;limit.ratio.value=8;limit.connect(context.destination)
+ const gain=context.createGain();gain.gain.value=muted?0:.5;gain.connect(limit)
+ const buffer=context.createBuffer(1,context.sampleRate,context.sampleRate),data=buffer.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ return {gain,buffer}
+}
+// Browsers only allow sound after a key press or click.
+export function wake(){
+ if(ctx){if(ctx.state==='suspended')void ctx.resume();return}
+ if(typeof AudioContext==='undefined')return
+ ctx=new AudioContext();const made=build(ctx);out=made.gain;noise=made.buffer
+}
+function tone(from:number,to:number,len:number,vol:number,type:OscillatorType='sine',delay=0){
+ if(!ctx||muted)return
+ const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain()
+ o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+len)
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+len)
+ o.connect(g).connect(out);o.start(t);o.stop(t+len+.02)
+}
+function hiss(from:number,to:number,len:number,vol:number,q=1,type:BiquadFilterType='bandpass',delay=0){
+ if(!ctx||muted)return
+ const t=ctx.currentTime+delay,s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain()
+ s.buffer=noise;s.loop=true;f.type=type;f.Q.value=q
+ f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+len)
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.03,len*.2));g.gain.exponentialRampToValueAtTime(.0001,t+len)
+ s.connect(f).connect(g).connect(out);s.start(t,Math.random()*.5);s.stop(t+len+.02)
+}
+const splash=(k=1)=>{hiss(2600,420,.5*k,.55*k,.7);hiss(700,160,.65*k,.5*k,.6,'lowpass')}
+export const ui=(kind:'move'|'ok'|'deny')=>{
+ if(kind==='move')tone(520,620,.06,.16,'triangle')
+ else if(kind==='ok'){tone(520,540,.08,.22,'triangle');tone(780,800,.14,.22,'triangle',.07)}
+ else{tone(190,150,.1,.2,'square');tone(150,120,.12,.2,'square',.09)}
+}
+export const beep=(last:boolean)=>last?(tone(880,890,.5,.34,'sawtooth'),tone(1320,1330,.5,.2,'triangle'),hiss(4000,900,.4,.2)):tone(440,445,.16,.3,'triangle')
+export function play(events:Event[],match:Match){
+ for(const e of events){
+  const ip=match.players[e.who].ip,k=Math.min(1,(e.power??8)/26)
+  switch(e.kind){
+   case 'swing':{
+    const heavy=e.move==='heavy'||e.move==='dash'||e.move==='dair'
+    hiss(heavy?500:900,heavy?1700:2600,heavy?.2:.11,heavy?.24:.16,1.4)
+    break}
+   case 'release':hiss(420,3000,.2,.42,1.1);break
+   case 'hit':
+    // Body thump, crack, then a ring that grows with launch power.
+    tone(210-70*k,46,.14+.22*k,.6+.35*k);hiss(3200-1700*k,480,.07+.12*k,.5+.3*k,.7)
+    if(k>.5)tone(95,34,.42,.7*k,'triangle')
+    if(e.lethal){tone(1500,240,.5,.26,'sawtooth');hiss(6000,500,.6,.42,.6)}
+    break
+   case 'trample':tone(180,60,.12,.6);hiss(1800,500,.08,.45);break
+   case 'jump':tone(250,520,.13,.16,'triangle');break
+   case 'double':tone(330,760,.15,.18,'triangle');hiss(1200,2600,.12,.1);break
+   case 'land':tone(130,60,.08,.1+.2*k);break
+   case 'step':hiss(500,240,.045,.09,.8,'lowpass');break
+   case 'dodge':hiss(700,3200,.2,.26,2);break
+   case 'grab':tone(300,190,.09,.24,'square');break
+   case 'bounce':tone(150,45,.22,.55);break
+   case 'rise':ip?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
+   case 'slam':splash(.9);tone(120,38,.3,.6);break
+   case 'splash':splash(.9);break
+   case 'charged':tone(900,1700,.2,.2,'triangle');break
+   case 'deny':ui('deny');break
+   case 'ult':
+    hiss(300,5200,.7,.42,1.2);[262,330,392,523].forEach((n,i)=>tone(n,n*1.01,.3,.2,'sawtooth',i*.06));tone(70,48,.75,.6)
+    break
+   case 'ultgo':
+    if(ip)for(let i=0;i<9;i++)hiss(1900,700,.05,.42,1.5,'bandpass',i*.095)
+    else [659,784,988].forEach((n,i)=>tone(n,n*1.03,.2,.13,'triangle',.05+i*.1))
+    break
+   case 'burst':splash(1.2);tone(85,28,.8,.9);[196,294,392,587].forEach(n=>tone(n,n*1.5,.7,.13,'sawtooth'));break
+   case 'ko':tone(130,24,1,.95);hiss(4200,130,1,.75,.5);tone(820,90,.7,.22,'sawtooth');break
+  }
+ }
+}

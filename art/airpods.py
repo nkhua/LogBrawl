@@ -12,7 +12,6 @@ EARS = {
  'ultimate-frames': [(171,893,1.7,-8)],
  'sleep-originals': [(174,98,1.2,8),(513,100+70,1.2,8),(957,264,1.2,14),(1245,154,1.2,6)],
  'sam-intro': [(727,241,2.7,-6)],
- 'sam': [(176,326,4.6,-6)],
  'title': [(158,402,3.6,8)],
 }
 def airpod(size, lean):
@@ -37,7 +36,7 @@ def bleed(a):
     rgb[~solid] = 0; a[..., :3] = rgb; return a
 if __name__ == '__main__':
     for name, ears in EARS.items():
-        im = Image.open(f'art/{name}.png').convert('RGBA'); opaque = name in ('sam-intro', 'sam', 'title')
+        im = Image.open(f'art/{name}.png').convert('RGBA'); opaque = name in ('sam-intro', 'title')
         for x, y, size, lean in ears:
             pod, r = airpod(size, lean); im.alpha_composite(pod, (int(x-r), int(y-r)))
         if opaque: im.convert('RGB').save(f'public/{name}.webp', quality=86, method=6)

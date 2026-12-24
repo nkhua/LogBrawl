@@ -53,8 +53,8 @@ export type PadEvent={kind:'join'|'lost'|'back'|'full',seat:number,name:string}
 const threshold=(value:number,was:boolean,on:number,off:number)=>value>(was?off:on)
 
 export class Controllers{
- // One seat per player. A pad keeps its seat even if another one drops out.
- seats:[Seat|null,Seat|null]=[null,null]
+ // One seat per pad, up to the four a browser can see. A pad keeps its seat even if another one drops out.
+ seats:(Seat|null)[]=[null,null,null,null]
  private idle=new Map<number,Set<Button>>()
  // Read every pad once per tick.
  poll(list:readonly (PadLike|null)[]):PadEvent[]{
@@ -106,7 +106,6 @@ export class Controllers{
  pressed(i:number,...names:Button[]){const s=this.seats[i];return !!s&&names.some(b=>s.on.has(b)&&!s.was.has(b))}
  kind(i:number){const s=this.seats[i];return s?.connected?s.kind:undefined}
  name(i:number){const s=this.seats[i];return s?.connected?padName(s.id):''}
- swap(){this.seats.reverse()}
  // What a fighter does this tick.
  input(i:number):Input{
   const s=this.seats[i];if(!s)return {x:0}

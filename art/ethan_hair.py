@@ -38,7 +38,7 @@ def layer(w, h, place, draw):
 def over(top, under): return top+under*(1-top[..., 3:])
 def rim(lift): return [(16.5, 41-lift*.5), (28, 44.5-lift*.7), (42, 45.5-lift), (58, 43.8-lift), (75, 40.5-lift), (90, 36.8-lift), (102, 33-lift*.8)]
 def dome(lift): return [(105, 22.5-lift*.5), (99.5, 13), (86, 7), (64, 4.6), (42, 6), (25, 13), (15.5, 26-lift*.3)]
-HEAD = [(28, 20), (18, 40), (17.8, 54), (22, 66), (30, 76), (40, 85), (47, 95), (55, 99), (64, 88), (90, 80), (101, 62), (101.8, 47), (101, 28), (60, 14)]
+HEAD = [(28, 20), (18, 40), (17.8, 54), (22, 66), (30, 76), (40, 85), (47, 95), (55, 99), (64, 88), (90, 80), (102.4, 66), (101.6, 58), (98.9, 50.5), (97, 43), (96.6, 34), (97, 24), (60, 14)]
 def along(r, k):
     j = k*(len(r)-1); q = min(int(j), len(r)-2); f = j-q; return r[q][0]+(r[q+1][0]-r[q][0])*f, r[q][1]+(r[q+1][1]-r[q][1])*f
 def skull(skin, lift):
@@ -127,6 +127,10 @@ def cut(im, box, ear, edge, lift, flip=False, share=1):
     side = mask(w, h, place, [(97.5, 20), (130, 20), (130, 57), (100.5, 57)])
     inside = layer(w, h, place, lambda c: (c.new_path(), curve(c, HEAD), c.set_source_rgb(1, 1, 1), c.fill()))[..., 3] > .5
     gone |= side & (near_hair < 9*k) & (~body | ~nd.binary_erosion(inside, iterations=1)) & (~body | nd.binary_dilation(inside, iterations=4))
+    # Beside the far brow the old hairline left a second edge that read as another ear. Clear it, so the skull's own
+    # outline is the only one there, and stop short of any raised arm.
+    beside = mask(w, h, place, [(95.4, 22), (105, 22), (105, 60), (102.4, 60), (100.6, 56.5), (98, 51), (96.4, 46), (95.4, 40)])
+    gone |= beside
     left = tile.copy(); left[..., :3] *= left[..., 3:]; left *= np.clip(nd.gaussian_filter((~gone).astype(np.float32), .8)*1.8-.8, 0, 1)[..., None]
     keep = body; crumbs, n = nd.label(left[..., 3] > .1, np.ones((3, 3))); size = np.bincount(crumbs.ravel(), minlength=n+1); left[(size[crumbs] < 60) & reach] = 0
     skin = np.median(tile[face & keep & (r > .85) & (g > .55) & (b < .62)][:, :3], axis=0)
@@ -141,6 +145,7 @@ def cut(im, box, ear, edge, lift, flip=False, share=1):
 def style(name, im):
     # Cropped heads overlap their neighbours' boxes, so each is cut from its own window on the running sheet.
     for hd in heads.get(name, ()): cut(im, *hd)
+    if name == 'ult-props': im.paste((0, 0, 0, 0), (1147, 194, 1165, 214))      # one last curl beyond his cheek
     return im
 if __name__ == '__main__':
     from airpods import bleed

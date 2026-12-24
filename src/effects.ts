@@ -2,13 +2,15 @@ import {cutIn,rage,type Match,type Fighter,type Event} from './game'
 import type {MoveId} from './moves'
 import {ease,mix,sleepStage} from './motion'
 import {kit,wet,eats} from './characters'
-import {atlases,lookOf,looks,picture,stamp,fit} from './looks'
+import {atlases,lookOf,seats,looks,picture,stamp,fit} from './looks'
 
 // Hand-drawn style impact art on a 2D canvas above the WebGL stage.
 const canvas=document.createElement('canvas')
 canvas.width=1600;canvas.height=900
 document.querySelector('#fx')!.appendChild(canvas)
-const c=canvas.getContext('2d')!
+let c=canvas.getContext('2d')!
+// Borrow this pen set for another canvas, as the victory screen does.
+export function onto(other:CanvasRenderingContext2D,paint:()=>void){const mine=c;c=other;try{paint()}finally{c=mine}}
 const tau=2*Math.PI,ink='#1b1024'
 for(const id in looks)if(looks[id].intro)picture(looks[id].intro!)
 for(const key in atlases)picture(atlases[key].file)
@@ -18,7 +20,7 @@ const rnd=(a:number,b:number)=>a+Math.random()*(b-a)
 type Bit={kind:string,x:number,y:number,vx:number,vy:number,g:number,drag:number,life:number,max:number,size:number,color:string,rot:number,spin:number,text?:string,edge?:string}
 let bits:Bit[]=[]
 function add(kind:string,x:number,y:number,o:Partial<Bit>={}){
- if(bits.length>420)bits.shift()
+ if(bits.length>700)bits.shift()
  const max=o.max??24
  bits.push({kind,x,y,vx:0,vy:0,g:0,drag:.94,life:max,size:.2,color:'#fff',rot:0,spin:0,...o,max})
 }
@@ -50,7 +52,7 @@ export function burstEffects(events:Event[],match:Match){
  water=match.stage.water;dust=match.stage.dust
  const blast=match.stage.blast
  for(const e of events){
-  const p=match.players[e.who],q=match.players[1-e.who]
+  const p=match.players[e.who],q=match.players[e.other??p.foe]
   if(e.kind==='hit'){
    const k=e.power!,big=Math.min(1.7,.5+k*.04),t=theme(q),a=e.angle!
    add('star',e.x,e.y,{size:big,color:e.lethal?'#ff3b30':t.main,rot:rnd(0,1),max:k>15?11:8})
@@ -94,6 +96,8 @@ export function burstEffects(events:Event[],match:Match){
   }
   if(e.kind==='bite'){crumbs(e.x,e.y,20,.26);add('text',q.x,q.y+3.2,{text:'YUM +6',vy:.04,size:.55,color:'#a8ff9c',max:40})}
   if(e.kind==='wiggle'){crumbs(e.x,e.y+.8,4,.14)}
+  if(e.kind==='spat'){add('star',e.x,e.y+1,{size:1.3,color:'#35d0ff',max:11});spray(e.x,e.y+1,18,.26);add('text',e.x,e.y+3.2,{text:'PTOO!',vy:.03,size:.8,color:'#8df0ff',max:38})}
+  if(e.kind==='out')add('text',0,4.1,{text:kit(p).name.toUpperCase()+' IS OUT!',vy:.012,size:.95,color:seats[p.slot].main,max:80})
   if(e.kind==='crumble'){add('star',e.x,e.y+.8,{size:1.4,color:'#ffb63d',max:11});add('ring',e.x,e.y+.8,{size:2.6,color:'#fff',max:18});crumbs(e.x,e.y+.8,34,.34);for(let i=0;i<7;i++){const a=i*tau/7;add('shard',e.x,e.y+.8,{vx:Math.cos(a)*.16,vy:Math.sin(a)*.16+.07,g:.011,drag:.985,size:rnd(.28,.42),rot:rnd(0,6),spin:rnd(-.2,.2),max:50})}}
   if(e.kind==='jump'){puffs(e.x,e.y,5,1.3,.25);add('ring',e.x,e.y+.05,{size:.8,color:'#fff',max:12,edge:'flat'})}
   if(e.kind==='double'){add('ring',e.x,e.y,{size:1.05,color:theme(p).light,max:16,edge:'flat'});spray(e.x,e.y,6,.12,theme(p),-Math.PI/2,1.1)}
@@ -151,25 +155,25 @@ export function stepEffects(match:Match){
  // Ambient leaves drifting across the lake.
  if(match.stage.drift.length&&match.time%64===0)add('leaf',rnd(-12,12),9,{vx:rnd(-.03,.03),vy:-.03,drag:1,size:.14,spin:.04,rot:rnd(0,6),color:match.stage.drift[Math.random()<.5?0:1],max:300})
 }
-function blob(x:number,y:number,r:number,h=r){c.beginPath();c.ellipse(x,y,r,h,0,0,tau)}
-function cookie(x:number,y:number,r:number,rot=0){
+export function blob(x:number,y:number,r:number,h=r){c.beginPath();c.ellipse(x,y,r,h,0,0,tau)}
+export function cookie(x:number,y:number,r:number,rot=0){
  c.save();c.translate(x,y);c.rotate(rot)
  blob(0,0,r);c.fillStyle='#421e18';c.fill();blob(0,0,r*.86);c.fillStyle='#f3a63d';c.fill()
  blob(-r*.12,-r*.14,r*.6);c.fillStyle='#ffc766';c.fill();c.fillStyle='#54232a'
  for(let j=0;j<5;j++){blob(Math.cos(j*2.5+.4)*r*.5,Math.sin(j*2.5+.4)*r*.48,r*.15);c.fill()}
  c.restore()
 }
-function star(r:number,color:string,seed:number,points=11){
+export function star(r:number,color:string,seed:number,points=11){
  const shape=(k:number)=>{c.beginPath();for(let j=0;j<points*2;j++){const a=j*Math.PI/points,l=r*k*(j%2?.46:1+.34*Math.sin(j*37+seed*50));c.lineTo(l*Math.cos(a),l*Math.sin(a))}c.closePath()}
  c.lineJoin='round'
  shape(1);c.lineWidth=.13;c.strokeStyle=ink;c.stroke();c.fillStyle=color;c.fill()
  shape(.62);c.fillStyle='#fffbe0';c.fill()
 }
-function word(s:string,x:number,y:number,size:number,color:string){
+export function word(s:string,x:number,y:number,size:number,color:string){
  c.font='italic 900 '+size+'px "Arial Black",Arial,sans-serif';c.textAlign='center';c.lineJoin='round'
  c.lineWidth=size*.26;c.strokeStyle=ink;c.strokeText(s,x,y);c.fillStyle=color;c.fillText(s,x,y)
 }
-function heart(r:number){
+export function heart(r:number){
  c.beginPath();c.moveTo(0,r*.9);c.bezierCurveTo(-r*1.5,-r*.1,-r*.8,-r*1.2,0,-r*.45);c.bezierCurveTo(r*.8,-r*1.2,r*1.5,-r*.1,0,r*.9)
 }
 const cloud=(b:Bit)=>{const f=1-b.life/b.max;return b.size*(.55+.75*ease(0,.4,f))*(1-ease(.5,1,f)*.85)}
@@ -330,7 +334,7 @@ function vortex(p:Fighter,t:number){
  c.restore()
 }
 // The rival as a cookie: chips, bite marks, his own hair and very worried eyes.
-function cookieFighter(p:Fighter,t:number){
+export function cookieFighter(p:Fighter,t:number){
  const look=lookOf(p).cookie,R=.8,left=p.cookie/420,panic=p.cookie<110||p.stun>0,air=!p.ground
  const hop=p.ground&&Math.abs(p.vx)>.6?Math.abs(Math.sin(p.x*2.1))*.13:0,jit=p.cookie<110?.05*Math.sin(t*60):0
  const squash=air?-.05:.03*Math.sin(t*7),roll=p.stun?t*17:Math.sin(p.x*2.1)*.32+jit
@@ -379,7 +383,7 @@ function cookieFighter(p:Fighter,t:number){
  for(let j=0;j<Math.floor((1-left)*6);j++){const a=j*2.1+.5;c.beginPath();c.moveTo(Math.cos(a)*R*.97,Math.sin(a)*R*.97);c.lineTo(Math.cos(a+.16)*R*.74,Math.sin(a+.16)*R*.74);c.lineTo(Math.cos(a-.06)*R*.52,Math.sin(a-.06)*R*.52);c.stroke()}
  c.restore()
 }
-function speech(s:string,x:number,y:number,pop:number,side=1){
+export function speech(s:string,x:number,y:number,pop:number,side=1){
  if(pop<=0)return
  c.save();c.translate(x,y);c.scale(pop,pop);c.font='italic 900 .34px "Arial Black",Arial';c.textAlign='center'
  const w=Math.max(.7,c.measureText(s).width/2+.34)
@@ -398,7 +402,7 @@ function dazed(p:Fighter,t:number,nap:number){
  }
  for(let j=0;j<5;j++){const a=t*5+j*tau/5;c.save();c.translate(Math.cos(a)*.75,top-.05+Math.sin(a)*.2);c.rotate(a);star(.2,'#ffd84a',j,5);c.restore()}
 }
-function football(b:{x:number,y:number,vx:number,spin:number}){
+export function football(b:{x:number,y:number,vx:number,spin:number}){
  c.rotate(-.12*Math.sign(b.vx));const wob=.9+.1*Math.sin(b.spin*3)
  c.globalAlpha=.55;for(const [y,l] of [[-.1,1.5],[.04,2],[.15,1.2]]){c.beginPath();c.moveTo(-Math.sign(b.vx)*.2,y);c.lineTo(-Math.sign(b.vx)*(.2+l),y+.02);c.lineTo(-Math.sign(b.vx)*.2,y+.06);c.fillStyle='#fff';c.fill()}
  c.globalAlpha=1;c.beginPath();c.moveTo(-.4,0);c.quadraticCurveTo(0,-.38*wob,.4,0);c.quadraticCurveTo(0,.38*wob,-.4,0);c.lineJoin='round';c.lineWidth=.11;c.strokeStyle=ink;c.stroke();c.fillStyle='#a4521f';c.fill()
@@ -415,7 +419,7 @@ function firewall(p:Fighter,t:number){
 }
 // Jokes and props drawn over the scene ultimates. u runs 0 to 1 after the cut-in.
 function banter(m:Match,u:number,at:(x:number,y:number,dir?:number)=>void){
- const a=m.players[m.actor],q=m.players[1-m.actor],ult=kit(a).ult,tall=lookOf(a).tall
+ const a=m.players[m.actor],q=m.players[m.target],ult=kit(a).ult,tall=lookOf(a).tall
  at(a.x,a.y)
  if(ult==='speech'){
   // Sound waves of pure boredom roll across the log.
@@ -424,7 +428,7 @@ function banter(m:Match,u:number,at:(x:number,y:number,dir?:number)=>void){
   c.globalAlpha=1;at(a.x,a.y)
   const lines=['Dear fellow graduates…','I have 47 more slides.','In conclusion… part one.'],n=u<.34?0:u<.68?1:2,from=[.03,.34,.68][n]
   speech(lines[n],a.dir*1.5,-tall-1.35,pops(u,from,[.34,.68,.98][n]),a.dir)
-  at(q.x,q.y);const nap=sleepStage(q,u);if(nap>=0)dazed(q,u*7,nap)
+  for(const n of m.targets){const o=m.players[n],nap=sleepStage(o,u);at(o.x,o.y);if(nap>=0)dazed(o,u*7,nap)}
  }
  if(ult==='bounce'&&u<.76){
   const reps=u/.76*4,n=Math.floor(reps),hit=1+.35*(1-ease(0,.35,reps%1))
@@ -491,7 +495,7 @@ export function drawEffects(m:Match,t:number,project:(x:number,y:number)=>number
  for(const b of m.balls){at(b.x,b.y);football(b)}
  for(const b of bits)if(b.kind!=='puff'&&b.kind!=='leaf'){at(b.x,b.y);paint(b)}
  if(m.ultimate){
-  const a=m.players[m.actor],q=m.players[1-m.actor]
+  const a=m.players[m.actor]
   if(eats(a)&&e>=cutIn-6&&e<98){
    // Every cookie on the lake spirals into him, faster and faster.
    at(a.x,a.y,a.dir)
@@ -508,8 +512,8 @@ export function drawEffects(m:Match,t:number,project:(x:number,y:number)=>number
    if(e>68)speech('Nah, I’m good.',.95,-3.75,ease(68,74,e)*(1-ease(97,102,e)))
   }
   if(kit(a).ult==='crowd'&&e>104&&e<142){
-   at(q.x,q.y)
-   for(let j=0;j<5;j++){const f=((e+j*3.1)%11)/11;c.save();c.translate(Math.sin(j*9+e)*1.1,-1.1+Math.cos(j*5+e)*.8);c.globalAlpha=1-f;blob(0,0,.35+f*.5);c.fillStyle='#fffaf0';c.fill();c.lineWidth=.06;c.strokeStyle='#5b4a58';c.stroke();c.restore()}
+   for(const n of m.targets){at(m.players[n].x,m.players[n].y)
+   for(let j=0;j<5;j++){const f=((e+j*3.1)%11)/11;c.save();c.translate(Math.sin(j*9+e)*1.1,-1.1+Math.cos(j*5+e)*.8);c.globalAlpha=1-f;blob(0,0,.35+f*.5);c.fillStyle='#fffaf0';c.fill();c.lineWidth=.06;c.strokeStyle='#5b4a58';c.stroke();c.restore()}}
   }
   if(e>=cutIn)banter(m,(e-cutIn)/(m.ultLength-cutIn),at)
   banner(a,e,t)

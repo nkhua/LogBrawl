@@ -7,24 +7,28 @@ export const newBrain=()=>({wait:0,seen:0,x:0,down:false,up:false,hold:0,reacted
 const skill=[[30,.34,.05,.25],[17,.5,.22,.55],[9,.72,.5,.85]]
 const sign=Math.sign,abs=Math.abs
 
-function recover(p:Fighter):Input{
- const home=-sign(p.x)
+function recover(p:Fighter,edge:number,level:Level):Input{
+ const home=-sign(p.x),out=abs(p.x)-edge
  if(p.hang)return {x:p.hang>16?home:0}
  // Spend the double jump first and the special last, only when already sinking.
- const low=p.y<1.2&&p.vy<0
- return {x:home,jump:low&&p.jumps>0,special:p.vy<-2&&!p.jumps&&!p.recovered&&p.y<-.4,
-  up:true,dodge:p.recovered&&!p.jumps&&p.vy<-4&&p.y<-1.2}
+ // The further out, the longer each one is saved, since height is easier to win back than distance.
+ const wait=level?Math.min(3.4,Math.max(0,out-1)*.9):0,low=p.y<.6-wait&&p.vy<0
+ return {x:home,jump:low&&p.jumps>0,special:p.vy<-2&&!p.jumps&&!p.recovered&&p.y<-.8-wait,
+  up:true,dodge:p.recovered&&!p.jumps&&p.vy<-4&&p.y<-1.2&&out<2.2}
 }
 export function think(m:Match,i:number,level:Level):Input{
- const p=m.players[i],q=m.players[1-i],b=m.brains[i]
+ const p=m.players[i],b=m.brains[i]
+ let q=m.players[p.foe]
  const [pace,swing,evade,follow]=skill[level]
  const none:Input={x:0}
- if(m.freeze||m.ultimate||p.stun)return none
+ if(!p.stocks||m.freeze||m.ultimate||p.stun||p.stop)return none
+ // A bouncing Owen anywhere close matters more than whoever you were fighting.
+ q=m.foes(p).find(o=>o.bounce&&abs(o.x-p.x)<4)??q
  if(p.locked)return {x:0,hit:m.random()<.02+level*.035}
  if(p.bounce)return {x:sign(q.x-p.x)}
  if(p.defense)return none
  if(p.respawn)return {x:0,jump:p.respawn<100}
- if(p.hang||!p.ground&&(abs(p.x)>m.edge||p.y<-.1))return recover(p)
+ if(p.hang||!p.ground&&(abs(p.x)>m.edge||p.y<-.1))return recover(p,m.edge,level)
  const dx=q.x-p.x,gap=abs(dx),dy=q.y-p.y,face=sign(dx)||1
  if(p.eaten||p.belly)return none
  if(p.inhale)return {x:face}

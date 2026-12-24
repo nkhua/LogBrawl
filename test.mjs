@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks} from './src/game.ts'
 import {roster} from './src/characters.ts'
 import {stages} from './src/stages.ts'
@@ -222,6 +222,53 @@ test('crossing 100% announces rage once, and a lost stock clears it',()=>{
  for(let i=0;i<4;i++){a.x=0;q.x=1.3;q.y=0;q.vx=q.vy=0;q.stun=0;q.ground=true;m.freeze=0;for(let t=0;t<12;t++){m.tick([{x:0,hit:t===0},{x:0}]);seen+=m.events.filter(e=>e.kind==='rage').length}}
  assert.equal(seen,1);q.x=20;m.freeze=0;step(m,2);assert.equal(rage(q),0)
 })
+// ---- Three and four fighters
+const brawl=(cast,stage='falls',seed=5)=>new Bout({fighters:cast,stage,seed})
+const line=(m,...xs)=>m.players.forEach((p,i)=>Object.assign(p,{x:xs[i],y:0,vx:0,vy:0,ground:true}))
+const all=(m,n,i=-1,k={})=>{for(let t=0;t<n;t++)m.tick(m.players.map((_,j)=>j===i&&!t?{x:0,...k}:{x:0}))}
+test('three and four fighters finish a match on every map with a full set of places',()=>{
+ for(const [n,stage] of stages.entries())for(const size of [3,4]){
+  const cast=Array.from({length:size},(_,i)=>roster[(n+i*2+size)%roster.length].id),m=brawl(cast,stage.id,n+size)
+  assert.ok(m.players.every(p=>Math.abs(p.x)<m.edge-.5),stage.id);assert.equal(new Set(m.players.map(p=>p.x)).size,size)
+  while(m.winner<0)m.tick(cast.map((_,i)=>m.cpu(1,i)))
+  assert.ok(m.time>0);assert.equal(m.players[m.winner].place,1);assert.deepEqual(m.players.map(p=>p.place).sort(),[1,2,3,4].slice(0,size))
+  assert.equal(m.alive.length,1);assert.equal(m.players.reduce((s,p)=>s+p.falls,0)>=3*(size-1),true)
+ }
+})
+test('one swing can catch two people, once each, and only they feel the hitstop',()=>{
+ const m=brawl(['sam','ip','owen','jovin']);line(m,0,1.2,1.5,-6);m.players[0].dir=1
+ m.tick([{x:1,hit:true},{x:0},{x:0},{x:0}]);for(let i=0;i<20&&!m.players[1].damage;i++)m.tick([{x:0},{x:0},{x:0},{x:0}])
+ const [a,b,c,d]=m.players;assert.equal(b.damage,14);assert.equal(c.damage,14);assert.equal(d.damage,0)
+ assert.ok(a.stop&&b.stop&&c.stop);assert.equal(d.stop,0);assert.equal(m.freeze,0)
+ all(m,30);assert.equal(b.damage,14)
+})
+test('the KO goes to whoever touched you last, and falling off alone goes to nobody',()=>{
+ const m=brawl(['sam','ip','owen']);line(m,-5,0,5);const [a,b,c]=m.players
+ m.launch(b,c,{dmg:5,base:5,grow:1,angle:40});b.x=30;all(m,20);assert.equal(b.stocks,2);assert.equal(c.kos,1);assert.equal(a.kos,0)
+ a.x=-30;all(m,20);assert.equal(a.stocks,2);assert.equal(b.kos+c.kos,1)
+})
+test('a fighter who is out stays out, and the match goes on until one is left',()=>{
+ const m=brawl(['sam','ip','owen']);const [a,b,c]=m.players;a.stocks=1;a.x=30;m.tick([]);assert.equal(a.stocks,0);assert.equal(a.place,3);assert.equal(m.winner,-1);assert.ok(m.events.some(e=>e.kind==='out'))
+ const x=a.x;all(m,60,0,{jump:true,hit:true});assert.equal(a.x,x);assert.equal(a.move,'');assert.notEqual(b.foe,0);assert.notEqual(c.foe,0)
+ b.stocks=1;b.x=30;b.stun=0;all(m,3);assert.equal(m.winner,2);assert.equal(b.place,2);assert.equal(c.place,1)
+})
+test('ultimates in a crowd: the speech bores everyone, the stampede flattens one side',()=>{
+ let m=brawl(['nathan','sam','ip','owen']);m.players[0].meter=100;all(m,1,0,{ult:true});all(m,ticks(ultSteps.speech));assert.deepEqual(m.players.map(p=>p.lockKind),['','speech','speech','speech'])
+ m=brawl(['ethan','sam','ip','owen']);line(m,0,-4,2,4);m.players[0].meter=100;all(m,1,0,{ult:true});assert.deepEqual(m.targets,[2])
+ m=brawl(['sam','jovin','ip','owen']);line(m,0,-4,2,4);m.players[0].meter=100;all(m,1,0,{ult:true});assert.deepEqual([...m.targets].sort(),[2,3]);all(m,ticks(ultSteps.crowd))
+ assert.equal(m.players[1].damage,0);assert.equal(m.players[2].damage,34);assert.equal(m.players[3].damage,34)
+})
+test('hitting IP with his mouth full sets the meal free',()=>{
+ const m=brawl(['ip','sam','owen']);line(m,0,1,-5);const [p,q,c]=m.players;p.dir=1;p.buff=1000;all(m,1,0,{ult:true});for(let i=0;i<60&&!q.eaten;i++)all(m,1)
+ assert.ok(q.eaten);assert.equal(c.eaten,0);all(m,20);m.launch(p,c,{dmg:5,base:8,grow:1,angle:45});assert.equal(p.belly,0);assert.equal(q.eaten,0);assert.equal(q.cookie,0);assert.ok(q.guard>0);assert.ok(m.events.some(e=>e.kind==='spat'))
+})
+test('time running out ranks everyone, and a dead heat is a draw',()=>{
+ let m=brawl(['sam','ip','owen','jovin']);m.players.forEach((p,i)=>{p.stocks=[2,3,3,1][i];p.damage=[0,80,20,0][i]});m.time=1;all(m,1);assert.equal(m.winner,2);assert.deepEqual(m.players.map(p=>p.place),[3,2,1,4])
+ m=brawl(['sam','ip','owen']);m.time=1;all(m,1);assert.equal(m.players[m.winner],undefined)
+})
+test('everyone has something to say to everyone',()=>{
+ const text=readFileSync(new URL('src/victory.ts',import.meta.url),'utf8');for(const a of roster){const row=text.match(new RegExp('\\n '+a.id+':\\{(.*)\\},'))?.[1]??'';for(const b of roster)assert.ok(row.includes(b.id+":'"),a.id+' to '+b.id)}
+})
 test('the Burlington maps are static, painted and all laid out differently',()=>{
  const local=stages.filter(s=>s.set);assert.deepEqual(local.map(s=>s.id),['hq','school','wingers','beach','plains','gas']);assert.equal(stages[0].id,'hq')
  for(const s of local){
@@ -320,7 +367,11 @@ test('when player one drops out, player two keeps their own fighter',()=>{
  e=c.poll([pad(0),pad(1)]);assert.deepEqual(e.map(x=>[x.kind,x.seat]),[['back',0]])
  c.poll([null,pad(1)]);c.poll([null,pad(1),pad(2)]);e=c.poll([null,pad(1),pad(2,[0])]);assert.deepEqual(e.map(x=>[x.kind,x.seat]),[['back',0]])
 })
-test('a third pad is told both seats are taken',()=>{const c=join(0,1);c.poll([pad(0),pad(1),pad(2)]);assert.equal(c.poll([pad(0),pad(1),pad(2,[0])])[0].kind,'full')})
+test('four pads each get their own seat and a fifth is turned away',()=>{
+ const c=join(0,1,2,3);assert.deepEqual([0,1,2,3].map(i=>c.kind(i)),['ps','ps','ps','ps'])
+ c.poll([pad(0),pad(1),pad(2,[2]),pad(3)]);assert.deepEqual([0,1,2,3].map(i=>c.input(i).hit),[false,false,true,false])
+ const five=[0,1,2,3,4].map(i=>pad(i));c.poll(five);five[4]=pad(4,[0]);assert.equal(c.poll(five)[0].kind,'full')
+})
 test('PS5 buttons, sticks and flicks map to the right actions',()=>{
  const press=b=>{const c=join(0);c.poll([pad(0,[b])]);return c.input(0)},tilt=axes=>{const c=join(0);c.poll([pad(0,[],axes)]);return c.input(0)}
  assert.ok(press(0).jump&&press(1).special&&press(2).hit&&press(3).ult&&press(5).dodge&&press(7).dodge&&press(4).taunt)

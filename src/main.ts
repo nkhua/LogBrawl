@@ -2,17 +2,18 @@ import {Match,rage,rageDamage,cutIn,matchTicks,outroTicks,speechTicks,bounceTick
 import {Controllers,glyph,rumble,type Button,type PadEvent} from './controllers'
 import {kit} from './characters'
 import {stages} from './stages'
-import {headStyle,lookOf,paintFighter} from './looks'
-import {createMenu,type Act} from './menu'
+import {headStyle,lookOf,seats} from './looks'
+import {createMenu,type Act,type Device,type Entry} from './menu'
 import type {Level} from './ai'
 import {draw,project,react,resetView,thumbnail,artReady} from './view'
 import {burstEffects,stepEffects,resetEffects} from './effects'
 import {play,ui,beep,wake,toggleMute,isMuted,toggleMusic,isQuiet,asleep,song,duck,push,fanfare} from './audio'
 import {menuSong} from './music'
+import {cheer,drawVictory,standing} from './victory'
 
 const el=(id:string)=>document.getElementById(id)!
 const arena=el('arena'),modal=el('modal')
-let solo=true,level:Level=1,setup:Setup={},match=new Match(),running=false,count=0,clock=0,started=false,openedAt=0
+let level:Level=1,cast:Entry[]=[],setup:Setup={},match=new Match(),running=false,count=0,clock=0,started=false,openedAt=0
 const held=new Set<string>(),taps=new Set<string>()
 const controllers=new Controllers()
 const nameOf=(p:{id:string})=>kit(p).name
@@ -24,14 +25,13 @@ const empty=(stage:string)=>{const m=new Match({stage});for(const p of m.players
 let stills:Promise<Record<string,string>>|undefined
 const menu=createMenu({
  pad:i=>({kind:controllers.kind(i),name:controllers.name(i)}),
- start(c){solo=c.solo;level=c.level as Level;setup={fighters:c.fighters,stage:c.stage};start()},
+ start(c){level=c.level as Level;cast=c.cast;setup={fighters:cast.map(e=>e.id),slots:cast.map(e=>e.slot),stage:c.stage};start()},
+ toast:text=>toast(text),
  preview(id){shown=id?empty(id):null;arena.hidden=!shown;arena.classList.toggle('preview',!!shown);if(shown){resetView();resetEffects()}},
- controls:()=>panel('Controls',controls,'help'),
- music:toggleMusic,
- sound(){toggleMute();showMute();return isMuted()},
+ options:()=>panel('Controls',controls,'help'),
  thumbs:()=>stills??=artReady.then(()=>Object.fromEntries(stages.map(s=>[s.id,thumbnail(empty(s.id))]))),
 })
-const controls=`<table><tr><th>Action</th><th>P1</th><th>P2</th><th>PS5</th><th>Xbox</th></tr>
+const controls=`<table><tr><th>Action</th><th>Keys 1</th><th>Keys 2</th><th>PS5</th><th>Xbox</th></tr>
 <tr><td>Move, drop</td><td>A D, S</td><td>← →, ↓</td><td colspan="2">Left stick or d-pad</td></tr>
 <tr><td>Jump ×2</td><td>W</td><td>↑</td><td>✕</td><td>A</td></tr>
 <tr><td>Attack, hold to charge</td><td>F</td><td>J</td><td>□</td><td>X</td></tr>
@@ -42,56 +42,60 @@ const controls=`<table><tr><th>Action</th><th>P1</th><th>P2</th><th>PS5</th><th>
 <ul><li><b>Attack ×3</b> combo</li><li><b>Side, down, up + attack</b> different moves</li>
 <li><b>Right stick</b> attacks that way, hold to charge</li><li><b>Nathan: down + dash</b> firewall</li>
 <li><b>IP, powered up:</b> ultimate again to eat your rival</li><li><b>M</b> mutes, <b>N</b> stops the music</li><li><b>Asleep, stunned or a cookie?</b> Mash!</li></ul>
-<p><b>PS5 pad by Bluetooth:</b> hold Create, then also PS until the light bar blinks. Pair it in your computer’s Bluetooth settings, then press any button here.</p>`
+<p><b>Up to four controllers.</b> PS5 pad: hold Create and PS until the light bar blinks, pair it in your computer’s Bluetooth settings, then press any button on the fighter screen.</p>`
 type Mode='pause'|'help'|'end'
 function panel(title:string,info:string,mode:Mode){
- running=false;modal.hidden=false;modal.className=mode;modal.style.backgroundImage='';el('winner').hidden=true;openedAt=performance.now()
+ running=false;modal.hidden=false;modal.className=mode;el('winner').hidden=true;openedAt=performance.now()
  modal.querySelector('h1')!.textContent=title;el('info').innerHTML=info
  el('resume').hidden=mode==='end';el('resume').textContent=mode==='help'?'Got it':'Resume'
- el('again').hidden=el('change').hidden=el('back').hidden=mode==='help'
+ el('again').hidden=el('change').hidden=el('back').hidden=mode==='help';el('toggles').hidden=mode==='end'
  el(mode==='end'?'again':'resume').focus()
 }
 function pause(){if(running){panel('Paused',controls,'pause');duck(true)}}
 function resume(){
  modal.hidden=true;running=!menu.screen;taps.clear();duck(false)
  ;(document.activeElement as HTMLElement|null)?.blur()
- if(menu.screen==='home')el('controls').focus()
+ if(menu.screen==='home')el('play').focus()
 }
 function leave(){modal.hidden=true;running=false;duck(false);song(menuSong)}
 function start(){
  match=new Match({...setup,seed:(Math.random()*1e9)|0});count=145;clock=0;shown=null
  arena.hidden=false;arena.classList.remove('preview');resetView();resetEffects()
- el('tags').innerHTML='<div class="tag">P1</div><div class="tag">'+(solo?'CPU':'P2')+'</div>'
- el('hud').innerHTML=match.players.map(p=>'<div class="plate"><u style="'+headStyle(p.id)+'"></u><u class="ouch" style="'+headStyle(p.id,true)+'"></u><b></b><q hidden></q>'+nameOf(p)+'<small></small><i><em></em></i><span hidden></span></div>').join('')
- const k=controllers.kind(0)
- el('hint').innerHTML=started?'':k?'<b>P1</b> <kbd>'+glyph(k,'south')+'</kbd> Jump <kbd>'+glyph(k,'west')+'</kbd> Attack <kbd>'+glyph(k,'east')+'</kbd> Dash <kbd>'+(k==='ps'?'R1':'RB')+'</kbd> Dodge <kbd>'+glyph(k,'north')+'</kbd> Ult':'<b>P1</b> Move <kbd>A</kbd><kbd>D</kbd> Jump <kbd>W</kbd> Attack <kbd>F</kbd> Dash <kbd>G</kbd> Dodge <kbd>R</kbd> Ult <kbd>H</kbd>'
+ el('tags').innerHTML=match.players.map((p,i)=>'<div class="tag" style="'+paint(p.slot)+'">'+tagOf(i)+'</div>').join('')
+ el('hud').dataset.n=String(match.players.length)
+ el('hud').innerHTML=match.players.map(p=>'<div class="plate" style="'+paint(p.slot)+'"><u style="'+headStyle(p.id)+'"></u><u class="ouch" style="'+headStyle(p.id,true)+'"></u><b></b><q hidden></q>'+nameOf(p)+'<small></small><i><em></em></i><span hidden></span></div>').join('')
+ const first=cast.findIndex(e=>e.device),k=kindFor(first)
+ el('hint').innerHTML=started||first<0?'':k?'<b>'+tagOf(first)+'</b> <kbd>'+glyph(k,'south')+'</kbd> Jump <kbd>'+glyph(k,'west')+'</kbd> Attack <kbd>'+glyph(k,'east')+'</kbd> Dash <kbd>'+(k==='ps'?'R1':'RB')+'</kbd> Dodge <kbd>'+glyph(k,'north')+'</kbd> Ult':'<b>'+tagOf(first)+'</b> '+(cast[first].device==='k1'?'Move <kbd>←</kbd><kbd>→</kbd> Jump <kbd>↑</kbd> Attack <kbd>J</kbd> Dash <kbd>K</kbd> Dodge <kbd>I</kbd> Ult <kbd>L</kbd>':'Move <kbd>A</kbd><kbd>D</kbd> Jump <kbd>W</kbd> Attack <kbd>F</kbd> Dash <kbd>G</kbd> Dodge <kbd>R</kbd> Ult <kbd>H</kbd>')
  started=true;held.clear();song(null);song(match.stage.music);duck(false)
  resume();ui('ok');advance()
 }
 el('pause').onclick=pause
 el('mute').onclick=()=>{toggleMute();showMute();el('mute').blur()}
-const showMute=()=>{menu.label(isMuted());el('mute').textContent='♪';el('mute').classList.toggle('off',isMuted())}
-showMute();menu.tunes(isQuiet());song(menuSong)
+const showMute=()=>{el('sound').textContent='Sound: '+(isMuted()?'off':'on');el('tunes').textContent='Music: '+(isQuiet()?'off':'on');el('mute').textContent='♪';el('mute').classList.toggle('off',isMuted())}
+el('sound').onclick=()=>{toggleMute();showMute();ui('ok')}
+el('tunes').onclick=()=>{toggleMusic();showMute();ui('ok')}
+showMute();song(menuSong)
 el('resume').onclick=()=>{ui('ok');resume()}
 el('back').onclick=()=>{ui('ok');leave();menu.home()}
 el('change').onclick=()=>{ui('ok');leave();menu.fighters()}
 el('again').onclick=start
 
 // Keyboard and gamepad speak the same few menu actions.
-const menuKeys:Record<string,[Act,number]>={KeyA:['left',0],KeyD:['right',0],KeyW:['up',0],KeyS:['down',0],KeyF:['ok',0],KeyG:['back',0],KeyR:['alt',0],
- ArrowLeft:['left',1],ArrowRight:['right',1],ArrowUp:['up',1],ArrowDown:['down',1],KeyJ:['ok',1],KeyK:['back',1],KeyI:['alt',1]}
+const menuKeys:Record<string,[Act,Device]>={KeyA:['left','k0'],KeyD:['right','k0'],KeyW:['up','k0'],KeyS:['down','k0'],KeyF:['ok','k0'],KeyG:['back','k0'],KeyR:['alt','k0'],KeyT:['level','k0'],
+ ArrowLeft:['left','k1'],ArrowRight:['right','k1'],ArrowUp:['up','k1'],ArrowDown:['down','k1'],KeyJ:['ok','k1'],KeyK:['back','k1'],KeyI:['alt','k1'],KeyO:['level','k1']}
 // Someone still mashing when a panel opens shouldn't pick an option by accident.
 const settled=()=>performance.now()-openedAt>450
 function panelAct(act:Act){
- const all=[...el('choices').querySelectorAll<HTMLButtonElement>('button')].filter(b=>!b.hidden),now=all.indexOf(document.activeElement as HTMLButtonElement)
+ const all=[...modal.querySelectorAll<HTMLButtonElement>('button')].filter(b=>b.offsetParent),now=all.indexOf(document.activeElement as HTMLButtonElement)
  if(act==='ok'){if(settled())(all[now]??all[0]).click()}
  else if(act==='back'){if(modal.className!=='end'&&!modal.classList.contains('end'))resume()}
- else if(act!=='alt'){all[now<0?0:(now+(act==='left'||act==='up'?-1:1)+all.length)%all.length].focus();ui('move')}
+ else if(act==='start'){if(modal.classList.contains('end')){if(settled())el('again').click()}else resume()}
+ else if(act!=='alt'&&act!=='level'){all[now<0?0:(now+(act==='left'||act==='up'?-1:1)+all.length)%all.length].focus();ui('move')}
 }
 function menuKey(e:KeyboardEvent){
  const c=e.code
- if(c==='Enter'||c==='Space'){e.preventDefault();if(modal.hidden)menu.act('ok',menu.nextUnlocked());else panelAct('ok');return}
- if(c==='Backspace'){menu.act('back',0);return}
+ if(c==='Enter'||c==='Space'){e.preventDefault();if(modal.hidden)menu.act('ok','mouse');else panelAct('ok');return}
+ if(c==='Backspace'){menu.act('back','mouse');return}
  const hit=menuKeys[c];if(!hit)return
  e.preventDefault()
  // Attack keys are being mashed when a match ends, so panels only listen to Enter and Space.
@@ -104,11 +108,11 @@ window.onkeydown=e=>{
  // Auto-repeat only restores a key that was still down when focus came back.
  if(e.repeat){if(running){if(moveKeys.includes(e.code))held.add(e.code);e.preventDefault()}return}
  if(e.code==='KeyM'){toggleMute();showMute();return}
- if(e.code==='KeyN'){menu.tunes(toggleMusic());return}
+ if(e.code==='KeyN'){toggleMusic();showMute();return}
  if(e.code==='Escape'){
   if(running)pause()
   else if(!modal.hidden){if(!modal.classList.contains('end'))resume()}
-  else menu.act('back',0)
+  else menu.act('back','mouse')
   return
  }
  held.add(e.code)
@@ -121,45 +125,58 @@ window.addEventListener('pointerdown',wake)
 
 // ---- Input
 const keys=[['KeyA','KeyD','KeyS','KeyW','KeyF','KeyG','KeyH','KeyR','KeyT'],['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','KeyJ','KeyK','KeyL','KeyI','KeyO']]
-const livePads=()=>Array.from(navigator.getGamepads?.()??[])
-const padOf=(i:number)=>{const s=controllers.seats[i];return s?.connected?livePads()[s.index]:null}
-// Keyboard and controller both work at any time for the same player.
+// Some pages that embed the game forbid gamepads, and asking there throws.
+let padsBlocked=false
+const livePads=()=>{try{return padsBlocked?[]:Array.from(navigator.getGamepads?.()??[])}catch{padsBlocked=true;return []}}
+const everything:Device[]=['k0','k1','p0','p1','p2','p3'],seatOf=(d:string)=>d[0]==='p'?Number(d[1]):-1
+// A lone player can use any keys and any pad, whichever they grab. With company, everyone sticks to their own.
+const devicesOf=(i:number):Device[]=>!cast[i]?.device?[]:cast.filter(e=>e.device).length===1?everything:[cast[i].device as Device]
+const padOf=(i:number)=>{for(const d of [cast[i]?.device??'',...devicesOf(i)]){const s=controllers.seats[seatOf(d)];if(s?.connected)return livePads()[s.index]}return null}
+const kindFor=(i:number)=>controllers.kind(seatOf(cast[i]?.device??''))
+const tagOf=(i:number)=>cast[i]?.device?'P'+(cast[i].slot+1):'CPU'
+const paint=(slot:number)=>'--c:'+seats[slot].main+';--d:'+seats[slot].deep
+function readOne(d:Device):Input{
+ const s=seatOf(d);if(s>=0)return controllers.input(s)
+ const [left,right,down,jump,hit,special,ult,dodge,taunt]=keys[d==='k0'?0:1]
+ return {x:Number(held.has(right))-Number(held.has(left)),down:held.has(down),up:held.has(jump),hold:held.has(hit),jump:taps.has(jump),hit:taps.has(hit),special:taps.has(special),ult:taps.has(ult),dodge:taps.has(dodge),taunt:taps.has(taunt)}
+}
 function read(i:number):Input{
- const [left,right,down,jump,hit,special,ult,dodge,taunt]=keys[i],pad=controllers.input(i)
- return {x:Number(held.has(right))-Number(held.has(left))||pad.x,down:held.has(down)||pad.down,up:held.has(jump)||pad.up,hold:held.has(hit)||pad.hold,
-  jump:taps.has(jump)||pad.jump,hit:taps.has(hit)||pad.hit,special:taps.has(special)||pad.special,
-  ult:taps.has(ult)||pad.ult,dodge:taps.has(dodge)||pad.dodge,taunt:taps.has(taunt)||pad.taunt}
+ const all=devicesOf(i).map(readOne),any=(k:'up'|'down'|'hold'|'jump'|'hit'|'special'|'ult'|'dodge'|'taunt')=>all.some(o=>o[k])
+ return {x:all.find(o=>o.x)?.x??0,up:any('up'),down:any('down'),hold:any('hold'),jump:any('jump'),hit:any('hit'),special:any('special'),ult:any('ult'),dodge:any('dodge'),taunt:any('taunt')}
 }
 let toastTimer=0
 function toast(text:string){
  el('toast').textContent=text;el('toast').hidden=false
  clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>{el('toast').hidden=true},2600)
 }
+const playing=(d:string)=>!menu.screen&&match.winner<0&&cast.some(e=>e.device===d)
 function announce(events:PadEvent[]){
  for(const e of events){
-  const who='Player '+(e.seat+1)
-  if(e.kind==='join')toast(e.name+' joined as '+who)
-  if(e.kind==='back')toast(who+': '+e.name+' reconnected')
-  if(e.kind==='full')toast('Both seats are taken. Log Brawl is one on one.')
-  if(e.kind==='lost'){if(e.seat===0||!solo)pause();toast(who+': '+e.name+' disconnected')}
-  if(e.kind==='join'&&asleep())setTimeout(()=>{if(asleep())toast('Click or press a key once to turn the sound on')},2700)
-  if(e.kind==='join'||e.kind==='back'){ui('ok');rumble(padOf(e.seat),.4,.6,140)}
+  const d='p'+e.seat as Device,i=cast.findIndex(c=>c.device===d),who=playing(d)?tagOf(i)+': ':''
+  if(e.kind==='join'){
+   // The first press on the fighter screen takes a seat there. Anywhere else it just says hello.
+   if(menu.screen==='fighters'&&modal.hidden)menu.join(d);else toast(e.name+' connected')
+   if(asleep())setTimeout(()=>{if(asleep())toast('Click or press a key once to turn the sound on')},2700)
+  }
+  if(e.kind==='back')toast(who+e.name+' reconnected')
+  if(e.kind==='full')toast('Four controllers is the limit')
+  if(e.kind==='lost'){if(playing(d))pause();menu.drop(d);toast(who+e.name+' disconnected')}
+  if(e.kind==='join'||e.kind==='back'){ui('ok');rumble(livePads()[controllers.seats[e.seat]?.index??-1],.4,.6,140)}
  }
  if(events.length)menu.refresh()
 }
 function padMenu(){
- for(const i of [0,1]){
+ for(let i=0;i<controllers.seats.length;i++){
   if(!controllers.kind(i))continue
   const [dx,dy]=controllers.nav(i),hit=(...b:Button[])=>controllers.pressed(i,...b)
-  if(hit('share')&&menu.screen==='fighters'&&modal.hidden){controllers.swap();toast('Controllers swapped');menu.refresh();return}
-  const act:Act|''=dx<0?'left':dx>0?'right':dy<0?'up':dy>0?'down':hit('south')?'ok':hit('start')?modal.hidden?'ok':'back':hit('east')?'back':hit('north')?'alt':''
-  if(act){if(modal.hidden)menu.act(act,i);else panelAct(act)}
+  const act:Act|''=dx<0?'left':dx>0?'right':dy<0?'up':dy>0?'down':hit('south')?'ok':hit('start')?'start':hit('east')?'back':hit('north')?'alt':hit('west')?'level':''
+  if(act){if(modal.hidden)menu.act(act,'p'+i as Device);else panelAct(act)}
  }
 }
 // Shake whoever got hit, and more gently whoever landed it.
 function feel(events:Event[]){
  for(const e of events){
-  const me=padOf(e.who),them=padOf(1-e.who)
+  const me=padOf(e.who),them=e.other===undefined?null:padOf(e.other)
   if(e.kind==='hit'){const k=e.power!/30;rumble(me,.2+k,.3+k*.6,90+k*260);rumble(them,.05+k*.3,.25+k*.4,60+k*60)}
   else if(e.kind==='ko'){rumble(me,1,1,480);rumble(them,.3,.7,220)}
   else if(e.kind==='ult')rumble(me,.4,1,420)
@@ -172,18 +189,15 @@ function feel(events:Event[]){
 // ---- Match loop
 function finish(){
  fanfare()
- const w=match.players[match.winner],row=(label:string,get:(p:typeof match.players[0])=>string|number)=>'<tr><td>'+get(match.players[0])+'</td><th>'+label+'</th><td>'+get(match.players[1])+'</td></tr>'
- panel(w?nameOf(w)+' wins!':'Draw','<table class="stats"><tr><td>'+nameOf(match.players[0])+'</td><th></th><td>'+nameOf(match.players[1])+'</td></tr>'
-  +row('Stocks left',p=>p.stocks)+row('KOs',p=>p.kos)+row('Damage dealt',p=>p.dealt+'%')+'</table>','end')
- const look=w&&lookOf(w)
- modal.style.backgroundImage=look?.poster?'url(./'+look.poster+'.webp)':''
- modal.style.setProperty('--tone',look?.theme.main??'#7a6cff');modal.style.setProperty('--deep',look?.theme.deep??'#241d3d')
- el('winner').hidden=!w||!!look?.poster;if(w)paintFighter(el('winner') as HTMLCanvasElement,w.id,true)
- modal.classList.toggle('staged',!look?.poster)
+ const ranks=['','1st','2nd','3rd','4th']
+ panel(cheer(match),'<table class="stats"><tr><th></th><th></th><th>KOs</th><th>Dealt</th></tr>'+standing(match).map(p=>'<tr class="'+(p.n===match.winner?'won':'')+'"><td>'+ranks[p.place]+'</td><td><u style="'+headStyle(p.id,p.n!==match.winner)+'"></u><b style="'+paint(p.slot)+'">'+tagOf(p.n)+'</b> '+nameOf(p)+'</td><td>'+p.kos+'</td><td>'+p.dealt+'%</td></tr>').join('')+'</table>','end')
+ const w=match.players[match.winner];modal.style.setProperty('--tone',w?lookOf(w).theme.main:'#7a6cff')
+ party=0;el('winner').hidden=false;drawVictory(el('winner') as HTMLCanvasElement,match,0)
 }
+let party=0
 function tick(){
  clock+=1/60
- if(controllers.pressed(0,'start')||controllers.pressed(1,'start')){pause();return}
+ if(controllers.seats.some((_,i)=>controllers.pressed(i,'start'))){pause();return}
  if(count>0){
   count--
   if(count===140||count===100||count===60)beep(false)
@@ -191,19 +205,17 @@ function tick(){
   // Anything pressed before "Brawl!" is ignored, but held directions carry over.
   taps.clear()
  }else{
-  const a=read(0),b=solo?match.cpu(level):read(1)
-  if(!running)return
-  match.tick([a,b]);taps.clear()
+  match.tick(match.players.map((_,i)=>cast[i]?.device?read(i):match.cpu(level,i)));taps.clear()
   react(match.events,match);burstEffects(match.events,match);play(match.events,match);feel(match.events)
   for(const e of match.events){
    if(e.kind==='deny')jolt(e.who,'deny')
    if(e.kind==='hit'||e.kind==='trample')jolt(e.who,'hurt')
-   if(e.kind==='chew')jolt(1-e.who,'hurt')
+   if(e.kind==='chew'&&e.other!==undefined)jolt(e.other,'hurt')
   }
  }
  stepEffects(match)
 }
-const jolts=[0,0]
+const jolts=[0,0,0,0]
 function jolt(i:number,kind:string){
  const plate=el('hud').children[i];if(!plate)return
  plate.classList.remove('deny','hurt');void (plate as HTMLElement).offsetWidth;plate.classList.add(kind)
@@ -220,7 +232,7 @@ let hushed=false
 function hud(){
  const hush=!!match.ultimate||!!match.critical
  if(hush!==hushed){hushed=hush;duck(hush)}
- push(match.players.some(p=>p.stocks===1)?1:0)
+ push(match.alive.length===2&&match.alive.some(p=>p.stocks===1)?1:0)
  if(match.winner>=0)song(null)
  arena.dataset.ultimate=match.ultimate?nameOf(match.players[match.actor]):''
  arena.classList.toggle('cinema',!!match.ultimate&&match.ultLength-match.ultimate<cutIn||!!match.critical||match.winner>=0)
@@ -233,7 +245,8 @@ function hud(){
  el('count').className=over?'over':count&&count<30?'go':''
  el('hint').hidden=matchTicks-match.time>420
  for(const [i,p] of match.players.entries()){
-  const plate=el('hud').children[i],label=plate.querySelector('span')!
+  const plate=el('hud').children[i],label=plate.querySelector('span')!,human=!!cast[i]?.device
+  plate.classList.toggle('out',!p.stocks)
   const b=plate.querySelector('b')!;set(b,p.damage+'%');b.style.color=heat(p.damage)
   // How much harder he hits right now.
   const angry=rage(p),fury=plate.querySelector('q') as HTMLElement;fury.hidden=angry<.05||!p.stocks;set(fury,'Rage ×'+(1+rageDamage*angry).toFixed(1))
@@ -243,8 +256,8 @@ function hud(){
   if(small.innerHTML!==heads)small.innerHTML=heads
   plate.querySelector('em')!.style.width=(p.cookie?p.cookie/4.2:p.locked?Math.min(100,p.locked/speechTicks*100):p.bounce?p.bounce/bounceTicks*100:p.buff?p.buff/12:p.meter)+'%'
   plate.classList.toggle('full',p.meter>=100||!!p.buff||!!p.bounce)
-  const key=controllers.kind(i)?glyph(controllers.kind(i)!,'north'):i?'L':'H'
-  const text=p.locked?(p.lockKind==='speech'?'Asleep':'Stunned')+' '+Math.ceil(p.locked/60)+'s · mash!':p.bounce?'Bouncing '+Math.ceil(p.bounce/60)+'s':p.defense?'Firewall':p.cookie?'Mash to break free!':p.eaten?'Eaten!':p.buff?'🍪 '+Math.ceil(p.buff/60)+'s'+(p.ate?'':' · '+(i&&solo?'hungry':'['+key+'] eat')):p.meter>=100?'Ultimate '+(i&&solo?'ready':'['+key+']'):plate.classList.contains('deny')?'Not ready':''
+  const key=kindFor(i)?glyph(kindFor(i)!,'north'):cast[i]?.device==='k1'?'L':'H'
+  const text=p.locked?(p.lockKind==='speech'?'Asleep':'Stunned')+' '+Math.ceil(p.locked/60)+'s · mash!':p.bounce?'Bouncing '+Math.ceil(p.bounce/60)+'s':p.defense?'Firewall':p.cookie?'Mash to break free!':p.eaten?'Eaten!':p.buff?'🍪 '+Math.ceil(p.buff/60)+'s'+(p.ate?'':' · '+(human?'['+key+'] eat':'hungry')):p.meter>=100?'Ultimate '+(human?'['+key+']':'ready'):plate.classList.contains('deny')?'Not ready':''
   set(label,text);label.hidden=!text
   const tag=el('tags').children[i] as HTMLElement
   tag.hidden=!!p.eaten||!!match.ultimate||!!match.critical||match.winner>=0||!p.stocks
@@ -266,6 +279,8 @@ function frame(now:number){
   if(running)advance(dt<1000/60);else padMenu()
  }
  if(!running&&shown&&ticks&&modal.hidden){for(let i=0;i<ticks;i++){clock+=1/60;shown.time--;shown.floors=shown.layout()}draw(shown,clock,true)}
+ // The winner's scene keeps moving behind the score card.
+ if(ticks&&!modal.hidden&&modal.classList.contains('end')){party+=ticks/60;drawVictory(el('winner') as HTMLCanvasElement,match,party)}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

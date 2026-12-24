@@ -34,7 +34,7 @@ export type Look={
  swim?:{unit:number,lift:number}// frames 12 and 13 drawn lying down
  head:[number,number,number],hurt:[number,number,number] // square portrait crops: x, y, size
  win:Still&{bounce:number},taunt:Still,sleep:[string,number]
- intro?:string,poster?:string   // cut-in and results art. Without them the game stages the fighter itself
+ intro?:string                  // painted cut-in. Without one the game stages the fighter itself
  introY:number,introFlip:number // where the face sits in the cut-in, and which way it slides
  cutin:Still
  theme:{main:string,light:string,deep:string},panel:string
@@ -44,10 +44,10 @@ const curly=[[-.62,-.42,.2],[-.46,-.66,.22],[-.2,-.82,.24],[.1,-.85,.24],[.38,-.
 const shaggy=[[-.5,-.52,.24],[-.2,-.72,.28],[.14,-.74,.28],[.46,-.56,.24]]
 export const looks:Record<string,Look>={
  sam:{tall:2.85,head:[96,2,130],hurt:[646,958,130],win:{sheet:'crowd',f:6,bounce:0},taunt:{sheet:'crowd',f:6},sleep:['sleep-originals',0],
-  intro:'sam-intro',poster:'sam',introY:.285,introFlip:-1,cutin:{sheet:'crowd',f:6},
+  intro:'sam-intro',introY:.285,introFlip:-1,cutin:{sheet:'crowd',f:6},
   theme:{main:'#ffc21f',light:'#fff6c4',deep:'#ff7a1a'},panel:'#ffb300',cookie:{hair:'#d99a3c',shine:'#f3c56a',shoe:'#ffffff',curls:curly}},
  ip:{tall:2.46,swim:{unit:.012,lift:.6},head:[94,10,140],hurt:[650,978,135],win:{sheet:'crowd',f:8,bounce:.12},taunt:{sheet:'crowd',f:7},sleep:['sleep-originals',4],
-  intro:'ip-intro',poster:'ip',introY:.3,introFlip:1,cutin:{sheet:'crowd',f:8},
+  intro:'ip-intro',introY:.3,introFlip:1,cutin:{sheet:'crowd',f:8},
   theme:{main:'#19c3ff',light:'#c9f7ff',deep:'#0a63d8'},panel:'#19a8f0',cookie:{hair:'#2a2530',shine:'#4b4354',shoe:'#ffc99a',curls:shaggy}},
  nathan:{tall:2.62,head:[92,2,125],hurt:[642,962,120],win:{sheet:'tech',f:2,bounce:0},taunt:{sheet:'tech',f:2},sleep:['sleep-originals',8],
   introY:.3,introFlip:-1,cutin:{sheet:'speech',f:1},
@@ -62,6 +62,8 @@ export const looks:Record<string,Look>={
   introY:.3,introFlip:1,cutin:{sheet:'ethan',f:10},
   theme:{main:'#c878ff',light:'#f6e2ff',deep:'#d92b3a'},panel:'#a04fe0',cookie:{hair:'#6b4a30',shine:'#a07a4c',shoe:'#c9c4d6',curls:[],bowl:true}},
 }
+// Seat colours, used for outlines, plates, tags and the select screen. P1 to P4.
+export const seats=[{main:'#ff3d52',deep:'#b90f34',rim:[1,.27,.27]},{main:'#22b8ff',deep:'#0768b4',rim:[.16,.62,1]},{main:'#ffc62b',deep:'#c96f00',rim:[1,.78,.12]},{main:'#4fdc5f',deep:'#13823a',rim:[.3,.95,.38]}] as {main:string,deep:string,rim:[number,number,number]}[]
 export const lookOf=(p:{id:string})=>looks[character(p.id).id]
 export const unitOf=(id:string)=>id==='sam'?.00965:id==='ip'?.00885:fit(id,0,looks[id].tall)
 const cache=new Map<string,HTMLImageElement>()

@@ -1,6 +1,6 @@
 """Paints the Burlington maps: python3 art/maps.py [id...]
 Each map is a backdrop, public/map-<id>.webp, plus a cut-out set, public/set-<id>.webp, holding every platform in
-world units (x -9..9, y -4.2..7, 100 px each) so the art always lines up with the floors in src/stages.ts, and a
+world units (x -9..9, y -8.6..7, 100 px each) so the art always lines up with the floors in src/stages.ts, and a
 little ride, public/lift-<id>.webp, that lowers whoever is respawning."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
@@ -10,13 +10,13 @@ W, H = 1600, 900
 X = lambda x: 900+100*x
 Y = lambda y: 700-100*y
 def scene(seed): return Ink(W, H, seed)
-def cutout(seed): return Ink(1800, 1120, seed)
+def cutout(seed): return Ink(1800, 1560, seed)
 def sky(s, colours, y=0, h=H): s.box(0, y, W, h, colours, 0, 0)
 def wash(s, colour, a): s.box(0, 0, W, H, rgb(colour)[:3]+(a,), 0, 0)
 def floorfade(s, y, colour, a=.55):
     f = rgb(colour)[:3]; s.box(0, y, W, H-y, [f+(0,), f+(a,)], 0, 0)
 
-def slab(s, r, top, face, earth, edge=None, depth=1.25, kerb=None):
+def slab(s, r, top, face, earth, edge=None, depth=1.9, kerb=None):
     """A torn-out chunk of ground. Its walking surface sits on y 0."""
     x0, x1, R = X(-r)-8, X(r)+8, s.r; n = int(r*3.4)
     low = [(x1-14, Y(-.62))]
@@ -125,17 +125,17 @@ def hq():
     s = cutout(4)
     # folded ping-pong table on its stand: its top edge is the left perch
     x, y, r = X(-4.3), Y(2.9), 196
-    s.line([(x-150, y+60), (x-168, Y(-3.5))], 16); s.line([(x+150, y+60), (x+168, Y(-3.5))], 16); s.line([(x-206, Y(-3.4)), (x-128, Y(-3.4))], 16); s.line([(x+128, Y(-3.4)), (x+206, Y(-3.4))], 16)
-    for a in (-200, -134, 134, 200): s.oval(x+a, Y(-3.6), 15, 15, '#55505f', 6)
-    s.box(x-r, y-4, 2*r, 470, ['#6a50d8', '#4b35ad', '#3a2890'], 6, 10); s.box(x-r+14, y+12, 2*r-28, 438, None, 3, 5, colour='#f3f0ff')
-    s.line([(x, y+14), (x, y+450)], 4, '#b8a9f4'); s.box(x-150, y+214, 300, 16, '#1d1826', 4, 5)
+    s.line([(x-150, y+60), (x-168, Y(-7.6))], 16); s.line([(x+150, y+60), (x+168, Y(-7.6))], 16); s.line([(x-206, Y(-7.5)), (x-128, Y(-7.5))], 16); s.line([(x+128, Y(-7.5)), (x+206, Y(-7.5))], 16); s.line([(x-160, Y(-5.4)), (x+160, Y(-5.4))], 12)
+    for a in (-200, -134, 134, 200): s.oval(x+a, Y(-7.72), 15, 15, '#55505f', 6)
+    s.box(x-r, y-4, 2*r, 700, ['#6a50d8', '#4b35ad', '#3a2890'], 6, 10); s.box(x-r+14, y+12, 2*r-28, 668, None, 3, 5, colour='#f3f0ff')
+    s.line([(x, y+14), (x, y+680)], 4, '#b8a9f4'); s.box(x-150, y+214, 300, 16, '#1d1826', 4, 5)
     for a in (-128, 128): s.box(x+a-11, y+100, 22, 210, ['#f1efea', '#b9b5c0'], 8, 6); s.box(x+a-15, y+176, 30, 20, '#c23a3a', 4, 5)
-    s.shade([(x-120, y+450), (x+40, y+14), (x+110, y+14), (x-50, y+450)], '#ffffff', .09)
+    s.shade([(x-170, y+680), (x+40, y+14), (x+110, y+14), (x-90, y+680)], '#ffffff', .09)
     s.box(x-r-4, y-14, 2*r+8, 26, ['#fbfaff', '#a9a3c4'], 8, 8)
     s.blob([(x-140, y-16), (x-96, y-28), (x-52, y-14), (x-50, y+38), (x-74, y+62), (x-100, y+34), (x-136, y+44)], ['#ffffff', '#d9d3df'], 6); s.line([(x-100, y-4), (x-96, y+28)], 3, '#a49caf')
     # the TV on its white console, running the only game that matters
     x, y = X(4.45), Y(3.7)
-    for a in (-150, 150): s.poly([(x+a-9, Y(1.2)), (x+a+9, Y(1.2)), (x+a*1.1+5, Y(-3.5)), (x+a*1.1-5, Y(-3.5))], ['#c98d4f', '#8f5a2f'], 6)
+    for a in (-150, 150): s.poly([(x+a-9, Y(1.2)), (x+a+9, Y(1.2)), (x+a*1.12+5, Y(-7.6)), (x+a*1.12-5, Y(-7.6))], ['#c98d4f', '#8f5a2f'], 6)
     s.box(x-186, Y(1.52), 372, 62, ['#ffffff', '#cfcbd6'], 6, 8); s.line([(x, Y(1.44)), (x, Y(1.0))], 4, '#8d889b'); s.box(x-60, Y(1.3), 34, 7, '#8d889b', 3, 0); s.box(x+26, Y(1.3), 34, 7, '#8d889b', 3, 0)
     s.box(x-120, Y(1.7), 96, 20, '#26222f', 4, 5); s.oval(x-40, Y(1.6), 4, 4, '#57e08a', 0); s.box(x+70, Y(1.78), 40, 27, '#ececf2', 5, 5); s.oval(x+90, Y(1.65), 6, 6, '#7b7890', 0)
     s.poly([(x-60, Y(1.52)), (x-24, Y(1.8)), (x+24, Y(1.8)), (x+60, Y(1.52))], '#2a2633', 6)
@@ -146,13 +146,15 @@ def hq():
     s.poly([(x, y+72), (x+6, y+80), (x+16, y+78), (x+9, y+86), (x+14, y+96), (x, y+90), (x-14, y+96), (x-8, y+86), (x-16, y+78), (x-6, y+80)], '#ffe45c', 3)
     s.box(x-156, y+20, 92, 11, '#4be07b', 4, 3); s.box(x+64, y+20, 92, 11, '#ff5b4a', 4, 3); s.text('LOG BRAWL', x, y+50, 25, '#ffd23c', w=.34, family='Liberation Sans', slant=True); s.shade([(x-120, y+186), (x-30, y+12), (x+20, y+12), (x-70, y+186)], '#ffffff', .13); s.done()
     s.box(x-172, y-12, 344, 18, ['#8a859c', '#3b3648'], 7, 8)
-    # chairs behind the desk
+    # the tall bar stools, tucked in behind the desk
     for x in (X(-1.55), X(1.75)):
-        s.box(x-62, Y(-.4), 124, 120, ['#8b9184', '#646a60'], 30, 7); s.speckle(x-50, Y(-.5), 100, 96, ['#a4aa9b', '#545a52'], 60, 2, 4, 1)
-        s.line([(x-52, Y(-1.5)), (x-66, Y(-3.5))], 11); s.line([(x+52, Y(-1.5)), (x+66, Y(-3.5))], 11); s.box(x-70, Y(-1.75), 140, 34, ['#9aa092', '#6a7066'], 12, 7)
+        for d in (-1, 1): s.line([(x+d*46, Y(-2.1)), (x+d*74, Y(-7.75))], 12); s.line([(x+d*30, Y(-2.1)), (x+d*40, Y(-7.6))], 9)
+        for q, w in ((-4.2, 56), (-6, 66)): s.line([(x-w, Y(q)), (x+w, Y(q))], 9)
+        s.box(x-60, Y(-.45), 120, 92, ['#3b3947', '#262431'], 18, 7); [s.oval(x-38+a*19, Y(-.72)+b*19, 4.5, 4.5, '#8d8a99', 0) for a in range(5) for b in range(3)]
+        s.line([(x-50, Y(-1.3)), (x-48, Y(-1.95))], 10); s.line([(x+50, Y(-1.3)), (x+48, Y(-1.95))], 10); s.box(x-70, Y(-1.88), 140, 42, ['#39b0c4', '#1c6d86'], 16, 7)
     # the desk: folding tables pushed end to end
     for a, b in ((-6.62, -2.24), (-2.2, 2.2), (2.24, 6.62)):
-        for d in (a+.5, b-.5): s.line([(X(d)-16, Y(-.4)), (X(d)-34, Y(-3.62))], 13, '#2a2633'); s.line([(X(d)+16, Y(-.4)), (X(d)+34, Y(-3.62))], 13, '#2a2633'); s.line([(X(d)-28, Y(-2.6)), (X(d)+28, Y(-2.6))], 9, '#2a2633')
+        for d in (a+.5, b-.5): s.line([(X(d)-14, Y(-.4)), (X(d)-40, Y(-7.75))], 13, '#2a2633'); s.line([(X(d)+14, Y(-.4)), (X(d)+40, Y(-7.75))], 13, '#2a2633'); [s.line([(X(d)-14+q*3.5, Y(q)), (X(d)+14-q*3.5, Y(q))], 9, '#2a2633') for q in (-2.6, -5.4)]
         s.poly([(X(a)+20, Y(.17)), (X(b)-20, Y(.17)), (X(b), Y(-.06)), (X(a), Y(-.06))], ['#d5cdc0', '#bdb3a5'], 8)
         s.box(X(a), Y(-.05), (b-a)*100, 34, ['#a2988b', '#6f675f'], 8, 9); s.line([(X(a)+16, Y(-.13)), (X(b)-16, Y(-.13))], 4, '#cfc6b8')
     # what's on it: the laptop this was written on, a can, a bottle
@@ -162,10 +164,10 @@ def hq():
     s.box(X(-1.35), Y(.44), 25, 40, ['#2f9a57', '#176136'], 5, 5); s.oval(X(-1.35)+12, Y(.44), 12, 4, '#dfe5ea', 4); s.box(X(-1.35)+3, Y(.31), 19, 11, '#f0ead2', 2, 0)
     s.box(X(1.5), Y(.66), 24, 62, ['#36508c', '#1c2a55'], 6, 5); s.box(X(1.5)+4, Y(.8), 16, 16, '#d9c6a2', 4, 5)
     # on the cork: balls, backpack, green box
-    x, y = X(-6.1), Y(-3.3); s.oval(x, y, 34, 34, '#ffffff', 6); s.poly([(x-10, y-10), (x+10, y-10), (x+14, y+7), (x, y+16), (x-14, y+7)], '#221d2b', 0); [s.line([(x+a, y+b), (x+a*2.3, y+b*2.2)], 4) for a, b in ((-10, -10), (10, -10), (14, 7), (0, 14), (-14, 7))]
-    x, y = X(3.5), Y(-3.25); s.oval(x, y, 38, 38, ['#ffffff', '#ddd6e2'], 6); s.curve((x-34, y-14), (x-8, y-24), (x+4, y+18), (x+30, y+22), 14, '#d63a3e'); s.curve((x-12, y-35), (x+12, y-14), (x+22, y-6), (x+37, y-6), 7, '#d63a3e')
-    x, y = X(5.7), Y(-3.62); s.blob([(x-52, y), (x-58, y-70), (x-34, y-122), (x+10, y-132), (x+44, y-108), (x+56, y-50), (x+50, y)], ['#4a4656', '#24212e'], 8); s.box(x-34, y-56, 72, 44, ['#5a5568', '#35313f'], 10, 5); s.line([(x-30, y-86), (x+32, y-86)], 5, '#e58a3c')
-    x, y = X(-3.3), Y(-3.62); s.box(x-90, y-96, 176, 96, ['#2b2f36', '#15171c'], 4, 8); s.poly([(x-90, y-40), (x+86, y-74), (x+86, y-50), (x-90, y-14)], '#7ed348', 0); s.box(x-98, y-112, 192, 22, ['#ffffff', '#d8d4dd'], 4, 7)
+    x, y = X(-6.1), Y(-7.45); s.oval(x, y, 34, 34, '#ffffff', 6); s.poly([(x-10, y-10), (x+10, y-10), (x+14, y+7), (x, y+16), (x-14, y+7)], '#221d2b', 0); [s.line([(x+a, y+b), (x+a*2.3, y+b*2.2)], 4) for a, b in ((-10, -10), (10, -10), (14, 7), (0, 14), (-14, 7))]
+    x, y = X(3.5), Y(-7.4); s.oval(x, y, 38, 38, ['#ffffff', '#ddd6e2'], 6); s.curve((x-34, y-14), (x-8, y-24), (x+4, y+18), (x+30, y+22), 14, '#d63a3e'); s.curve((x-12, y-35), (x+12, y-14), (x+22, y-6), (x+37, y-6), 7, '#d63a3e')
+    x, y = X(5.7), Y(-7.78); s.blob([(x-52, y), (x-58, y-70), (x-34, y-122), (x+10, y-132), (x+44, y-108), (x+56, y-50), (x+50, y)], ['#4a4656', '#24212e'], 8); s.box(x-34, y-56, 72, 44, ['#5a5568', '#35313f'], 10, 5); s.line([(x-30, y-86), (x+32, y-86)], 5, '#e58a3c')
+    x, y = X(-3.0), Y(-7.78); s.box(x-90, y-96, 176, 96, ['#2b2f36', '#15171c'], 4, 8); s.poly([(x-90, y-40), (x+86, y-74), (x+86, y-50), (x-90, y-14)], '#7ed348', 0); s.box(x-98, y-112, 192, 22, ['#ffffff', '#d8d4dd'], 4, 7)
     s.save(f'{OUT}/set-hq.webp')
     s = Ink(540, 290, 1)                                                                # lift: a couch cushion
     s.box(24, 92, 492, 150, ['#c0c2ca', '#8b8d98', '#666874'], 44, 11); s.line([(44, 172), (496, 172)], 5, '#5b5d68'); s.curve((70, 122), (190, 104), (340, 104), (470, 122), 7, '#dfe1e7'); [s.oval(a, 172, 9, 9, '#5b5d68', 4) for a in (150, 270, 390)]; s.save(f'{OUT}/lift-hq.webp')
@@ -233,12 +235,23 @@ def wingers():
     s.poly([(-20, 206), (60, 116), (1540, 116), (1620, 206)], ['#3f8f77', '#23594f'], 6); [s.line([(60+i*41, 118), (-20+i*45.5, 204)], 4, '#1d4a43') for i in range(37)]
     s.box(-20, 200, 1640, 116, ['#b81f2c', '#8c1220'], 0, 6); s.box(-20, 204, 1640, 9, '#ff6a5e', 0, 0); s.box(-20, 303, 1640, 9, '#5d0a17', 0, 0)
     s.brick(-20, 316, 1640, 306, '#7a4632', 48, 17)
-    for t, x in (('PIZZA', 330), ('WINGS', 1270)):
-        s.glow(x, 258, 250, '#5a7bff', .6, .42); s.text(t, x, 290, 92, '#ffffff', '#2f55ff', .2, spread=9); s.text(t, x, 290, 92, '#ffffff', w=0, spread=9)
-    for x in (575, 1022): s.line([(x-34, 260), (x+34, 260)], 20, '#2f55ff'); s.line([(x-34, 260), (x+34, 260)], 10, '#ffffff')
-    # an invented mascot sign: one flaming drumstick
-    s.glow(800, 256, 190, '#ffb15a', .55, .6); s.oval(800, 256, 118, 48, ['#ffe9b8', '#ffc163'], 6)
-    s.blob([(742, 262), (756, 232), (800, 226), (836, 246), (830, 276), (788, 286), (752, 282)], ['#e8802f', '#b04d1a'], 5); s.line([(832, 258), (870, 246)], 16); s.line([(832, 258), (870, 246)], 8, '#fff4dd'); s.oval(876, 238, 9, 9, '#fff4dd', 4); s.oval(879, 252, 9, 9, '#fff4dd', 4); s.curve((764, 250), (776, 238), (796, 236), (808, 240), 5, '#ffc27a')
+    for t, x in (('PIZZA', 232), ('WINGS', 1236)):
+        s.glow(x, 258, 250, '#5a7bff', .6, .42); s.text(t, x, 285, 74, '#ffffff', '#2f55ff', .2, spread=7); s.text(t, x, 285, 74, '#ffffff', w=0, spread=7)
+    for x in (996,): s.line([(x-34, 260), (x+34, 260)], 20, '#2f55ff'); s.line([(x-34, 260), (x+34, 260)], 10, '#ffffff')
+    # an invented mascot, not the restaurant's own logo: a hot sauce bottle who is up for a fight
+    s.c.save(); s.c.translate(566, 222); s.c.scale(1.12, 1.12); s.c.translate(-800, -226)      # left of the lamp post, so nothing stands in front of him
+    s.glow(800, 226, 260, '#ffb15a', .6, .7)
+    s.poly([(800+math.cos(i*math.pi/15)*(182 if i % 2 else 142), 226+math.sin(i*math.pi/15)*(112 if i % 2 else 88)) for i in range(30)], ['#fff3a6', '#ffc22e'], 7)
+    for d in (-1, 1): s.curve((800+d*34, 246), (800+d*70, 262), (800+d*92, 250), (800+d*92, 226), 19); s.curve((800+d*34, 246), (800+d*70, 262), (800+d*92, 250), (800+d*92, 226), 10, '#e8323a')
+    for d in (-1, 1):
+        g = [(800+d*70, 214), (800+d*74, 184), (800+d*98, 172), (800+d*122, 186), (800+d*124, 212), (800+d*104, 228), (800+d*82, 228)]; s.blob(g, ['#4f8bff', '#1f49c8'], 6); s.oval(800+d*76, 206, 11, 15, ['#5d97ff', '#2a57d8'], 5); s.box(800+d*98-19, 224, 38, 13, '#fff', 4, 5); s.curve((800+d*92, 184), (800+d*100, 179), (800+d*108, 181), (800+d*113, 188), 4, '#bcd3ff')
+    s.box(778, 292, 17, 26, '#b81f2c', 6, 5); s.box(805, 292, 17, 26, '#b81f2c', 6, 5); s.oval(778, 318, 21, 9, '#1b1024', 0); s.oval(822, 318, 21, 9, '#1b1024', 0)
+    s.blob([(764, 296), (756, 250), (758, 206), (778, 182), (800, 177), (822, 182), (842, 206), (844, 250), (836, 296), (800, 302)], ['#ff6a4d', '#e02a30', '#a81526'], 7)
+    s.box(783, 152, 34, 30, ['#ff7a5a', '#d92b33'], 4, 6); s.box(776, 136, 48, 20, ['#3fbf5f', '#1f8a40'], 6, 6); s.blob([(800, 138), (784, 122), (792, 112), (790, 94), (806, 106), (812, 90), (820, 112), (816, 126)], ['#fff08a', '#ff8a1e'], 6)
+    s.curve((770, 216), (772, 202), (778, 196), (784, 194), 6, '#ffb3a0')
+    for d in (-1, 1): s.oval(800+d*16, 225, 13, 15, '#ffffff', 5); s.oval(800+d*16+3, 228, 5.5, 7, INK, 0); s.line([(800+d*32, 200), (800+d*6, 211)], 9)
+    s.c.new_path(); s.c.move_to(774, 252); s.c.curve_to(784, 262, 816, 262, 826, 252); s.c.curve_to(824, 284, 776, 284, 774, 252); s.c.close_path(); s.paint('#5d1420', 5); s.poly([(780, 257), (820, 257), (816, 265), (784, 265)], '#fff', 0)
+    s.c.restore()
     # the big window: counter, ovens, glowing menu boards
     s.box(396, 344, 830, 262, '#2a1b22', 3, 6); s.box(408, 356, 806, 238, ['#fff0cf', '#f7d79a', '#e0a860'], 0, 0); s.box(408, 356, 806, 20, ['#fffdf2', '#ffeec2'], 0, 0)
     for i in range(6): s.box(500+i*104, 388, 92, 48, ['#1d56c9', '#123a94'], 3, 4); s.line([(510+i*104, 400), (556+i*104, 400)], 5, '#ffe45c'); [s.line([(510+i*104, 410+k*9), (510+i*104+(52, 66, 44)[k], 410+k*9)], 3, '#e8f1ff') for k in range(3)]
@@ -319,7 +332,7 @@ def beach():
     for a, b, c, d in ((-103, -34, -42, -14), (34, 103, 14, 42)): s.poly([(x+a, y+74), (x+b, y+74), (x+d, y-10), (x+c, y-10)], '#ff5d7a', 0)
     s.c.new_path(); s.c.append_path(keep); s.paint(None, 9); [s.line([(x+a, y-9), (x+b, y+68)], 5) for a, b in ((-42, -103), (-14, -34), (14, 34), (42, 103))]; s.line([(x-118, y+2), (x-60, y-3), (x-10, y-3)], 5, '#fff3b8')
     # the sandbar: driftwood under sand
-    slab(s, 5.7, '#f6d894', '#dcae69', '#b98146', depth=1.0)
+    slab(s, 5.7, '#f6d894', '#dcae69', '#b98146', depth=1.6)
     s.speckle(X(-5.6), Y(.13), 1120, 34, ['#fff0c4', '#c99a57', '#e0b673'], 260, 1.5, 4); s.grass(X(-5.6), X(-4.6), Y(.1), '#7fb24a', 26, 1.9); s.grass(X(4.7), X(5.6), Y(.1), '#7fb24a', 26, 1.9)
     s.line([(X(-1.3), Y(.12)), (X(-.2), Y(.2))], 24); s.line([(X(-1.3), Y(.12)), (X(-.2), Y(.2))], 14, '#b58a63'); s.line([(X(-.7), Y(.18)), (X(-.55), Y(.42))], 14); s.line([(X(-.7), Y(.18)), (X(-.55), Y(.42))], 7, '#b58a63')
     x, y = X(1.15), Y(.08); s.poly([(x-28, y-34), (x+28, y-34), (x+20, y+6), (x-20, y+6)], ['#4ab7ff', '#2a7fd0'], 6); s.curve((x-26, y-34), (x-20, y-66), (x+20, y-66), (x+26, y-34), 5); s.poly([(x+44, y+6), (x+52, y-20), (x+62, y-20), (x+64, y-34), (x+76, y-34), (x+78, y-20), (x+88, y-20), (x+96, y+6)], ['#f3cf86', '#d9a65c'], 5)

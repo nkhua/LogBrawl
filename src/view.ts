@@ -1,9 +1,9 @@
 import * as T from 'three'
-import {cutIn,chewTicks,rage,type Match,type Fighter,type Event} from './game'
+import {cutIn,chewTicks,maxFighters,rage,type Match,type Fighter,type Event} from './game'
 import {poseFor,sleepStage,ease,mix,type Pose} from './motion'
 import {drawEffects} from './effects'
 import {eats,wet,kit,type Ult} from './characters'
-import {atlases,fit,lookOf,unitOf} from './looks'
+import {atlases,fit,lookOf,seats,unitOf} from './looks'
 import {stages,type Stage} from './stages'
 
 T.ColorManagement.enabled=false
@@ -61,9 +61,11 @@ void main(){vec2 p=(v-centre)*vec2(1.778,1.);float r=length(p),t=atan(p.y,p.x)/6
 const bark=image('log')
 type Log={mesh:T.Mesh,home:number,dip:number,speed:number,y:number}
 let logs:Log[]=[]
-const lifts=[0,1].map(()=>({mesh:quad(picture(bark),2,2.7,1.45),x:0,y:0,alpha:0}))
+// The lake is a long way down now, so the main log stands on two trunks driven into it.
+const stilts=[-1,1].map(()=>{const m=quad(picture(bark),1.5,8,1.5);m.rotation.z=Math.PI/2;return m})
+const lifts=Array.from({length:maxFighters},()=>({mesh:quad(picture(bark),2,2.7,1.45),x:0,y:0,alpha:0}))
 // The painted platforms of the maps that have them, in the box art/maps.py draws them in.
-const front=quad(picture(bark),2,18,11.2);front.position.y=1.4;front.visible=false
+const front=quad(picture(bark),2,18,15.6);front.position.y=-.8;front.visible=false
 const surface=quad(material(flat,`varying vec2 v;varying vec2 w;uniform float time;uniform float level;uniform float dim;uniform vec3 shallow;uniform vec3 deep;
 void main(){float x=w.x;float top=level+.07*sin(x*1.25+time*1.9)+.045*sin(x*2.9-time*2.3);
  float d=top-w.y;if(d<0.)discard;
@@ -81,6 +83,7 @@ export function setStage(next:Stage){
  const u=(lake.material as T.ShaderMaterial).uniforms,s=(surface.material as T.ShaderMaterial).uniforms
  u.map.value=backdrops.get(next.art)!;u.sky.value.set(...next.sky);u.moon.value=Number(!!next.moon);u.sun.value=Number(!!next.sun)
  s.level.value=next.water;s.shallow.value.set(next.shallow??'#000');s.deep.value.set(next.deep??'#000');surface.visible=!next.dust;ambient.set(...next.light)
+ stilts.forEach((m,i)=>{m.visible=!next.set;m.position.set((i?1:-1)*next.floors[0].r*.56,-4.3,0);(m.material as T.ShaderMaterial).uniforms.light.value=new T.Vector3(...next.light).multiplyScalar(.72)})
  for(const l of logs){scene.remove(l.mesh);l.mesh.geometry.dispose();(l.mesh.material as T.Material).dispose()}
  front.visible=!!next.set
  logs=(next.set?[]:next.floors).map(({x,r,y},i)=>{
@@ -141,7 +144,7 @@ function sprite(order:number){
  }
 }
 // Fading silhouettes left behind by fast moves.
-const ghosts=Array.from({length:16},()=>({s:sprite(4),look:null as Shot|null,life:0,tint:[1,1,1] as number[]}))
+const ghosts=Array.from({length:30},()=>({s:sprite(4),look:null as Shot|null,life:0,tint:[1,1,1] as number[]}))
 let nextGhost=0
 function ghost(look:Shot,tint:number[]){
  const g=ghosts[nextGhost++%ghosts.length]
@@ -163,7 +166,8 @@ function actor(index:number){
   hit(power:number){flash=1;squashV-=.02*power/10},
   land(power:number){squashV-=Math.min(.09,power*.0055)},
   draw(match:Match,t:number,step:boolean){
-   const p=match.players[index],isActor=!!match.ultimate&&match.actor===index,target=!!match.ultimate&&!isActor
+   const p=match.players[index],isActor=!!match.ultimate&&match.actor===index,target=!!match.ultimate&&match.targets.includes(index)
+   if(!p){body.hide();gadget.hide();shadow.visible=false;return}
    const e=match.ultLength-match.ultimate,won=match.winner===index&&match.outro>24&&p.ground
    gadget.hide()
    if(!p.stocks){body.hide();shadow.visible=false;return}
@@ -225,14 +229,16 @@ function actor(index:number){
     look.f=14;look.pose={...pose,f:14,pivot:1,rot:-.3+.22*Math.sin(t*50),dy:.18*Math.abs(Math.sin(t*31))}
    }
    // Hitstop: the victim rattles in place while everything else holds.
-   if(match.freeze&&p.stun)look.x+=(match.freeze&2?1:-1)*(.03+.008*match.freeze)
+   const held=Math.max(match.freeze,p.stop)
+   if(held&&p.stun)look.x+=(held&2?1:-1)*(.03+.008*held)
    if(p.guard&&match.winner<0&&!p.hang&&!p.climb&&p.guard<=100)look.alpha=.72+.28*Math.sin(t*26)
    if(p.dodge)look.flash=[.75,.95,1,p.dodge>5?.45:.1]
    if(p.charge)look.flash=[1,.95,.6,(p.charge/54)*(.35+.35*Math.sin(t*44))]
    if(flash>.06)look.flash=[1,1,1,Math.min(1,flash)]
-   if(match.critical&&p.stun)look.flash=match.freeze%6<3?[1,1,1,1]:[.08,0,.05,.92]
+   if(match.critical&&match.victim===index)look.flash=match.freeze%6<3?[1,1,1,1]:[.08,0,.05,.92]
    const pulse=.6+.25*Math.sin(t*9)
-   if(match.players[0].id===match.players[1].id)look.glow=index?[.16,.62,1,.95]:[1,.27,.27,.95]
+   // Twins wear their seat colour.
+   if(match.players.some(q=>q!==p&&q.id===p.id))look.glow=[...seats[p.slot].rim,.95]
    // Rage: a red rim that beats faster the angrier he gets.
    const angry=rage(p);if(angry>.2)look.glow=[1,.2,.08,Math.min(.95,angry*(.6+.35*Math.sin(t*(6+8*angry))))]
    if(p.buff)look.glow=[.2,.86,1,pulse+.15]
@@ -244,7 +250,7 @@ function actor(index:number){
    if(isActor)look.glow=[...staging[kit(p).ult][2],eats(p)?ease(80,98,e):ease(cutIn,cutIn+15,e)]
    if(p.eaten||p.cookie)body.hide();else body.show(look)
    const quick=p.dodge>5||p.move==='dash'&&p.t>=6&&p.t<23||p.move==='up'&&p.t<14||p.move==='heavy'&&p.t>10&&p.t<18||p.move==='dair'&&p.t>8&&p.t<24||p.move==='uair'&&p.t>3&&p.t<15||p.stun>0&&p.tumble||p.buff>0&&p.run>.9||p.bounce>0
-   if(step&&!match.freeze&&quick&&!p.cookie&&!p.eaten&&ticks%(p.buff?4:3)===0)ghost(look,p.stun?[1,1,1]:tintOf(p))
+   if(step&&!held&&quick&&!p.cookie&&!p.eaten&&ticks%(p.buff?4:3)===0)ghost(look,p.stun?[1,1,1]:tintOf(p))
    let floor=-10
    for(const [cx,r,h] of match.floors)if(Math.abs(p.x-cx)<r&&p.y>=h-.01)floor=Math.max(floor,h)
    shadow.visible=floor>=0&&!p.respawn&&!p.eaten
@@ -287,11 +293,11 @@ function ultimatePose(p:Fighter,e:number,t:number,big:number,length:number):Part
  const pop=ease(96,100,e)*(1-ease(100,114,e))
  return {sheet:'crowd',f:8,size:2.46*1.2/462,pose:{...still,sx:1+.12*pop,sy:1+.22*pop,dy:.35*pop}}
 }
-const actors=[actor(0),actor(1)]
+const actors=Array.from({length:maxFighters},(_,i)=>actor(i))
 // Three illustrated admirers, reused at several depths for a full stampede.
 const crowd=Array.from({length:12},(_,i)=>sprite(i%3===2?6:i%3===1?4.5:3.5))
 function drawCrowd(match:Match,t:number){
- const a=match.players[match.actor],q=match.players[1-match.actor],e=match.ultLength-match.ultimate
+ const a=match.players[match.actor],q=match.players[match.target],e=match.ultLength-match.ultimate
  const on=match.ultimate>0&&kit(a).ult==='crowd'&&e>=cutIn
  crowd.forEach((s,i)=>{
   if(!on){s.hide();return}
@@ -315,7 +321,7 @@ const scenery=sprite(2.5),guest=sprite(6)
 function drawScene(match:Match){
  scenery.hide();guest.hide()
  if(!match.ultimate)return
- const a=match.players[match.actor],q=match.players[1-match.actor],ult=kit(a).ult,e=match.ultLength-match.ultimate,u=(e-cutIn)/(match.ultLength-cutIn)
+ const a=match.players[match.actor],q=match.players[match.target],ult=kit(a).ult,e=match.ultLength-match.ultimate,u=(e-cutIn)/(match.ultLength-cutIn)
  if(u<0)return
  const walk=(from:number,to:number,k:number,fast:number,slap:number)=>{
   const f=u>slap?4:Math.floor(e*.22*fast)%2?3:5,hit=ease(slap,slap+.02,u)*(1-ease(slap+.03,slap+.1,u))
@@ -361,16 +367,19 @@ const cook=(m:Match)=>m.players.find(p=>p.inhale||p.belly)
 export function draw(match:Match,clock:number,step=true,paint=true){
  setStage(match.stage)
  const edge=match.edge,side=match.stage.blast.x-2.5
- const [a,b]=match.players,hero=match.players[match.actor],foe=match.players[1-match.actor]
+ const hero=match.players[match.actor],foe=match.players[match.target]??hero,crowded=match.players.length>2
  const e=match.ultLength-match.ultimate,ulting=match.ultimate>0
- // Frame both fighters, then push in for ultimates, match point and the winner.
- const xs=[a,b].filter(p=>p.stocks).map(p=>Math.max(-side,Math.min(side,p.x))),ys=[a,b].filter(p=>p.stocks).map(p=>Math.max(-2,Math.min(8.5,p.y)))
+ // Frame everyone still in, then push in for ultimates, match point and the winner.
+ const xs=match.alive.map(p=>Math.max(-side,Math.min(side,p.x))),ys=match.alive.map(p=>Math.max(-6.4,Math.min(8.5,p.y)))
  // With nobody on the log, as on the map screen, frame the whole layout.
  if(!xs.length){xs.push(-edge+.6,edge-.6);ys.push(0,Math.max(...match.floors.map(f=>f[2]))-.6)}
  const left=Math.min(...xs),right=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys)
- let goal=Math.max(.74,Math.min(1.55,17/(right-left+7.4),9.6/(high-low+4.9),11.25/(high+6)))
- let gx=(left+right)/2*.72,gy=Math.max(1.5,Math.min(high-.9,(high+low)/2+1.45)),speed=.12
- gy=Math.min(Math.max(gy,high+3-5.625/goal),Math.max(1.5,5.625/goal-3))
+ let goal=Math.max(low<-2?.64:.74,Math.min(crowded?1.3:1.55,17/(right-left+7.4),9.6/(high-low+4.9),11.25/(high+6)))
+ let gx=(left+right)/2*.72,speed=.12
+ // Normally the camera stays above the stage. It dips after anyone fighting their way back from below.
+ const dip=1.5+Math.min(0,low+1.2)*.62
+ let gy=Math.max(dip,Math.min(high-.9,(high+low)/2+1.45))
+ gy=Math.min(Math.max(gy,high+3-5.625/goal),Math.max(dip,5.625/goal-3))
  if(ulting){
   const ult=kit(hero).ult,u=(e-cutIn)/(match.ultLength-cutIn)
   const close=ult==='crowd'?1-ease(86,100,e):ult==='speech'?1-ease(.28,.42,u):ult==='friend'?1-ease(.44,.6,u):ult==='bed'?1-ease(.54,.68,u):1,wide=Math.min(1.35,17/(right-left+4))
@@ -379,13 +388,13 @@ export function draw(match:Match,clock:number,step=true,paint=true){
   // Leave headroom for speech bubbles and the rep counter.
   if((ult==='speech'||ult==='friend'||ult==='bounce')&&u>-.2){goal=Math.min(goal,1.5);gy=Math.max(gy,hero.y+2.35)}
   if(ult==='bed'&&u<.54){goal=1.6;gy=hero.y+2.1}
- }else if(cook(match)){
+ }else if(cook(match)&&!crowded){
   const p=cook(match)!
   if(p.belly){goal=1.75;gx=p.x;gy=p.y+1.4;speed=.13}
   else{goal=Math.min(1.5,goal*1.12);gx=(left+right)/2}
  }else if(match.critical){
-  const v=a.stun?a:b;goal=1.95;gx=v.x*.92;gy=v.y+1.1;speed=.3
- }else if(match.winner>=0&&match.winner<2&&match.outro>18){
+  const v=match.players[match.victim];goal=1.95;gx=v.x*.92;gy=v.y+1.1;speed=.3
+ }else if(match.players[match.winner]&&match.outro>18){
   const w=match.players[match.winner];goal=1.9;gx=w.x;gy=w.y+1.85;speed=.075
  }
  if(fresh){cx=gx;cy=gy+1;zoom=goal*.8;fresh=false}
@@ -411,13 +420,13 @@ export function draw(match:Match,clock:number,step=true,paint=true){
   const [inner,outer]=staging[kit(hero).ult];ur.a.value.set(inner);ur.b.value.set(outer)
   if(kit(hero).ult==='crowd'&&e>100)at=foe
  }else if(match.critical){
-  amount=1;at=a.stun?a:b
+  amount=1;at=match.players[match.victim]
   const on=match.freeze%6<3;ur.a.value.set(on?0xff2b2b:0xffd21f);ur.b.value.set(on?0x23000c:0x8c0f00)
  }
  const [px,py]=project(at.x,at.y+1.3)
  ur.amount.value=amount;ur.time.value=clock;ur.centre.value.set(px/100,1-py/100)
  const dim=1-.45*amount
- for(const m of [front,...logs.map(l=>l.mesh)])(m.material as T.ShaderMaterial).uniforms.dim.value=dim
+ for(const m of [front,...stilts,...logs.map(l=>l.mesh)])(m.material as T.ShaderMaterial).uniforms.dim.value=dim
  us.dim.value=dim
  for(const g of ghosts){
   if(step&&g.life>0)g.life-=.085
@@ -427,6 +436,7 @@ export function draw(match:Match,clock:number,step=true,paint=true){
  actors.forEach((show,i)=>{
   const p=match.players[i],l=lifts[i]
   show.draw(match,clock,step)
+  if(!p){l.alpha=0;l.mesh.visible=false;return}
   // A spare log lowers each returning fighter, then drifts back up.
   if(p.respawn&&p.stocks){l.x=p.x;l.y=p.y+Math.max(0,p.respawn-130)**2*.0036;l.alpha=1}
   else if(step){l.y+=.09;l.alpha=Math.max(0,l.alpha-.045)}

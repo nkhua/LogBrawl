@@ -1,4 +1,4 @@
-import {cutIn,rage,type Match,type Fighter,type Event} from './game'
+import {cutIn,rage,reach as ultReach,type Match,type Fighter,type Event} from './game'
 import type {MoveId} from './moves'
 import {ease,mix,sleepStage} from './motion'
 import {kit,wet,eats} from './characters'
@@ -14,7 +14,7 @@ export function onto(other:CanvasRenderingContext2D,paint:()=>void){const mine=c
 const tau=2*Math.PI,ink='#1b1024'
 for(const id in looks)if(looks[id].intro)picture(looks[id].intro!)
 for(const key in atlases)picture(atlases[key].file)
-let water=-1.25,dust:[string,string]|undefined
+let ground=-8,dust:[string,string]=['#fff','#888'],lake=false
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a)
 
 type Bit={kind:string,x:number,y:number,vx:number,vy:number,g:number,drag:number,life:number,max:number,size:number,color:string,rot:number,spin:number,text?:string,edge?:string}
@@ -41,15 +41,15 @@ function spray(x:number,y:number,n:number,power:number,color=sea,angle=Math.PI/2
 function crumbs(x:number,y:number,n:number,power:number){
  for(let i=0;i<n;i++){const a=rnd(0,tau),v=rnd(.3,1)*power;add('crumb',x,y,{vx:Math.cos(a)*v,vy:Math.sin(a)*v+.05,g:.012,drag:.98,size:rnd(.05,.13),rot:rnd(0,6),spin:rnd(-.3,.3),color:Math.random()<.25?'#54232a':Math.random()<.5?'#f3a63d':'#ffc766',max:Math.round(rnd(20,44))})}
 }
-// Whatever is under the map answers when someone hits it: water leaps up, ground throws dirt and dust.
+// Whatever is far below answers when someone hits it: a lake leaps up, the ground throws dirt and dust.
 function impact(x:number,n:number,power:number,size:number,max:number){
- if(!dust){spray(x,water,n,power,sea,Math.PI/2,.55);add('column',x,water,{size,max});return}
- add('column',x,water,{size:size*.8,max,color:dust[0],edge:dust[1]});puffs(x,water,Math.round(5+size*4),2+size*1.6,.3+size*.14)
- for(let i=0;i<n;i++){const a=Math.PI/2+rnd(-.8,.8),v=rnd(.3,1)*power;add('chip',x,water,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.012,drag:.985,size:rnd(.05,.13),color:dust[i%2],edge:'#2a1b2e',max:Math.round(rnd(22,46))})}
+ if(lake){spray(x,ground,n,power,sea,Math.PI/2,.55);add('column',x,ground,{size,max});return}
+ add('column',x,ground,{size:size*.8,max,color:dust[0],edge:dust[1]});puffs(x,ground,Math.round(5+size*4),2+size*1.6,.3+size*.14)
+ for(let i=0;i<n;i++){const a=Math.PI/2+rnd(-.8,.8),v=rnd(.3,1)*power;add('chip',x,ground,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.012,drag:.985,size:rnd(.05,.13),color:dust[i%2],edge:'#2a1b2e',max:Math.round(rnd(22,46))})}
 }
 export function resetEffects(){bits=[]}
 export function burstEffects(events:Event[],match:Match){
- water=match.stage.water;dust=match.stage.dust
+ ground=match.stage.ground;dust=match.stage.dust;lake=!!match.stage.water
  const blast=match.stage.blast
  for(const e of events){
   const p=match.players[e.who],q=match.players[e.other??p.foe]
@@ -115,7 +115,9 @@ export function burstEffects(events:Event[],match:Match){
   if(e.kind==='charged'){add('ring',e.x,e.y+1.2,{size:1.9,color:'#fff39a',max:14});add('star',e.x+e.dir!*-.4,e.y+1.6,{size:.6,color:'#fff39a',max:8})}
   if(e.kind==='slam'&&!wet(p)){add('ring',e.x,e.y+.05,{size:2.6,color:theme(p).light,max:20,edge:'flat'});puffs(e.x,e.y,13,3.4,.42);for(let i=0;i<10;i++)add('spark',e.x,e.y+.1,{vx:rnd(-.3,.3),vy:rnd(.05,.24),g:.01,size:.09,color:theme(p).main,max:22})}
   else if(e.kind==='slam'){spray(e.x,e.y+.1,34,.36,sea,Math.PI/2,1.25);add('ring',e.x,e.y+.05,{size:2.6,color:'#8deaff',max:20,edge:'flat'});puffs(e.x,e.y,8,3,.36)}
-  if(e.kind==='splash'||e.kind==='crash'){impact(e.x,24,.27,.8,20);add('ring',e.x,water,{size:1.8,color:'#fff',max:26,edge:'flat'})}
+  if(e.kind==='deny'&&e.move==='reach'){const area=ultReach[kit(p).ult]!;add('reach',p.x,p.y+1.2,{size:area.x,text:[area.y,area.ahead?p.dir:0].join(),color:seats[p.slot].main,max:44})}
+  if(e.kind==='link')add('ring',p.x+p.dir*.3,p.y+1.3,{size:.9,color:theme(p).light,max:10,edge:'flat'})
+  if(e.kind==='crash'||e.kind==='splash'){impact(e.x,24,.27,.8,20);add('ring',e.x,ground,{size:1.8,color:'#fff',max:26,edge:'flat'})}
   if(e.kind==='ult')for(let i=0;i<18;i++){const a=i*tau/18;add('spark',e.x+Math.cos(a)*3,e.y+1.3+Math.sin(a)*3,{vx:-Math.cos(a)*.2,vy:-Math.sin(a)*.2,drag:.95,size:.09,color:eats(p)?'#4fe3ff':'#ff7fb0',max:16})}
   if(e.kind==='burst'){
    for(let i=0;i<3;i++)add('ring',e.x,e.y+1.2,{size:3+i*2.2,color:i%2?'#fff':'#35dcff',max:20+i*9})
@@ -126,9 +128,9 @@ export function burstEffects(events:Event[],match:Match){
   }
   if(e.kind==='ko'){
    const low=e.y<=blast.bottom+.1,high=e.y>=blast.top-.1,a=low?Math.PI/2:high?-Math.PI/2:e.x>0?Math.PI:0
-   add('beam',e.x,low?water:e.y,{rot:a,size:1,color:theme(p).main,edge:theme(p).light,max:46})
+   add('beam',e.x,low?ground:e.y,{rot:a,size:1,color:theme(p).main,edge:theme(p).light,max:46})
    if(low)impact(e.x,dust?46:70,.5,2.6,44)
-   for(let i=0;i<26;i++){const d=a+rnd(-.6,.6);add('spark',e.x,low?water:e.y,{vx:Math.cos(d)*rnd(.2,.65),vy:Math.sin(d)*rnd(.2,.65),drag:.95,size:rnd(.08,.18),color:i%2?'#fff':theme(p).main,max:Math.round(rnd(22,42))})}
+   for(let i=0;i<26;i++){const d=a+rnd(-.6,.6);add('spark',e.x,low?ground:e.y,{vx:Math.cos(d)*rnd(.2,.65),vy:Math.sin(d)*rnd(.2,.65),drag:.95,size:rnd(.08,.18),color:i%2?'#fff':theme(p).main,max:Math.round(rnd(22,42))})}
   }
  }
 }
@@ -152,8 +154,8 @@ export function stepEffects(match:Match){
  for(const p of match.players)if(p.id==='sam'&&(p.taunt?match.time%9===0:p.ground&&!p.move&&!p.stun&&!p.locked&&!p.respawn&&Math.abs(p.vx)<.2&&match.time%58===0))
   add('note',p.x-p.dir*.45,p.y+2.5,{vx:-p.dir*rnd(.004,.02),vy:rnd(.018,.03),drag:.995,size:rnd(.3,.42),rot:rnd(-.25,.25),color:Math.random()<.5?'#fff':'#ffd84a',max:70})
  for(const p of match.players)if(p.bounce)add('puff',p.x-p.vx*.05+rnd(-.3,.3),p.y+1-p.vy*.05+rnd(-.3,.3),{size:rnd(.12,.38),vx:rnd(-.01,.01),max:Math.round(rnd(12,26))})
- // Ambient leaves drifting across the lake.
- if(match.stage.drift.length&&match.time%64===0)add('leaf',rnd(-12,12),9,{vx:rnd(-.03,.03),vy:-.03,drag:1,size:.14,spin:.04,rot:rnd(0,6),color:match.stage.drift[Math.random()<.5?0:1],max:300})
+ // Leaves blowing past.
+ if(match.stage.drift.length&&match.time%64===0)add('leaf',rnd(-16,16),11,{vx:rnd(-.03,.03),vy:-.03,drag:1,size:.14,spin:.04,rot:rnd(0,6),color:match.stage.drift[Math.random()<.5?0:1],max:420})
 }
 export function blob(x:number,y:number,r:number,h=r){c.beginPath();c.ellipse(x,y,r,h,0,0,tau)}
 export function cookie(x:number,y:number,r:number,rot=0){
@@ -216,6 +218,10 @@ function paint(b:Bit){
   c.globalAlpha=1;c.rotate(b.rot);const r=b.size*Math.min(1,b.life/b.max*3)
   c.beginPath();if(b.kind==='crumb')c.rect(-r,-r*.8,r*2,r*1.6);else{c.moveTo(-r,r*.7);c.quadraticCurveTo(0,-r*1.6,r*1.1,r*.4);c.lineTo(.1*r,r*.9)}c.closePath()
   c.lineJoin='round';c.lineWidth=.07;c.strokeStyle='#421e18';c.stroke();c.fillStyle=b.kind==='shard'?'#ffc766':b.color;c.fill()
+ }else if(b.kind==='reach'){
+  // size is how far it goes. text is how high, and which way if it only goes one way.
+  const [high,way]=b.text!.split(',').map(Number),x0=way>0?-.4:-b.size,x1=way<0?.4:b.size;c.globalAlpha=fade*.2;c.fillStyle=b.color;c.beginPath();c.roundRect(x0,-high,x1-x0,high*2,.5);c.fill()
+  c.globalAlpha=fade;c.setLineDash([.4,.28]);c.lineDashOffset=-f*3;c.lineWidth=.17;c.strokeStyle=ink;c.stroke();c.lineWidth=.09;c.strokeStyle=b.color;c.stroke();c.setLineDash([])
  }else if(b.kind==='column'){
   // Water thrown straight up, collapsing from the top.
   const h=b.size*3.2*Math.sin(Math.min(1,f*1.25)*Math.PI)*(1-f*.2),w=b.size*.55*(1-f*.45)
@@ -478,6 +484,11 @@ function banner(p:Fighter,e:number,t:number){
  c.font='italic 900 100px "Arial Black",Arial,sans-serif';word(title,0,0,Math.min(100,100*880/c.measureText(title).width),'#fff6e4')
  c.restore()
 }
+function crosshair(color:string,t:number){
+ const r=.92+.07*Math.sin(t*9);c.rotate(t*1.3);c.globalAlpha=.95
+ for(const [w,col] of [[.2,ink],[.1,color]] as [number,string][]){c.lineWidth=w;c.strokeStyle=col;c.lineCap='round'
+  for(let j=0;j<4;j++){c.beginPath();c.arc(0,0,r,j*tau/4+.3,j*tau/4+1.27);c.stroke();c.beginPath();c.moveTo(Math.cos(j*tau/4)*r*.78,Math.sin(j*tau/4)*r*.78);c.lineTo(Math.cos(j*tau/4)*r*1.2,Math.sin(j*tau/4)*r*1.2);c.stroke()}}
+}
 export function drawEffects(m:Match,t:number,project:(x:number,y:number)=>number[],zoom:number,e:number){
  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,1600,900)
  const at=(x:number,y:number,dir=1)=>{const [l,k]=project(x,y);c.setTransform(80*zoom*dir,0,0,80*zoom,l*16,k*9);c.globalAlpha=1}
@@ -493,11 +504,15 @@ export function drawEffects(m:Match,t:number,project:(x:number,y:number)=>number
  }
  for(const p of m.players)if(p.stocks&&!p.eaten&&!p.belly&&!(m.ultimate&&p===m.players[m.actor])){at(p.x,p.y,p.dir);attached(p,t)}
  for(const b of m.balls){at(b.x,b.y);football(b)}
+ if(!m.ultimate&&!m.critical&&m.winner<0)for(const p of m.alive)if(p.meter>=100&&ultReach[kit(p).ult]){
+  // A full meter puts a target over everyone it would catch right now.
+  for(const q of m.inReach(p)[1]){at(q.x+(p.n-1.5)*.16,q.y+1.35);crosshair(seats[p.slot].main,t)}
+ }
  for(const b of bits)if(b.kind!=='puff'&&b.kind!=='leaf'){at(b.x,b.y);paint(b)}
  if(m.ultimate){
   const a=m.players[m.actor]
   if(eats(a)&&e>=cutIn-6&&e<98){
-   // Every cookie on the lake spirals into him, faster and faster.
+   // Every cookie in Burlington spirals into him, faster and faster.
    at(a.x,a.y,a.dir)
    for(let j=0;j<30;j++){
     const f=((e-cutIn+6)/52*(1.2+j%3*.4)+j/30)%1,ang=j*2.4+f*5.2,r=5.6*(1-f)**1.25

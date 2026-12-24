@@ -18,9 +18,9 @@ export function kindOf(id:string):Kind{
  return /045e|xbox|xinput/i.test(id)?'xbox':'other'
 }
 export function padName(id:string){
- if(/0ce6|0df2|dualsense/i.test(id))return 'PS5 pad'
- if(/05c4|09cc|dualshock/i.test(id))return 'PS4 pad'
- return kindOf(id)==='ps'?'PS pad':kindOf(id)==='xbox'?'Xbox pad':'Gamepad'
+ if(/0ce6|0df2|dualsense|ps5/i.test(id))return 'PS5 controller'
+ if(/05c4|09cc|dualshock/i.test(id))return 'PS4 controller'
+ return kindOf(id)==='ps'?'PlayStation controller':kindOf(id)==='xbox'?'Xbox controller':'Controller'
 }
 const glyphs:Record<Kind,Record<'south'|'east'|'west'|'north'|'start'|'share',string>>={
  ps:{south:'✕',east:'○',west:'□',north:'△',start:'Options',share:'Create'},

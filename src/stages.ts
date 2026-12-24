@@ -1,67 +1,52 @@
 import type {Song} from './music.ts'
 // Every map. Add an entry here and it appears on the map select screen with its own thumbnail.
-// Units are the same as the fighters': Sam is 2.85 tall.
-export type Floor={x:number,y:number,r:number // centre, height and half-width of a log
- sway?:number,period?:number}                  // drifts side to side by this much, over this many seconds
+// Units are the same as the fighters': the tallest is 2.85.
+export type Floor={x:number,y:number,r:number} // centre, height and half-width
 export type Stage={
  id:string,name:string,blurb:string
- floors:Floor[]        // floors[0] is the main log: keep it at x 0, y 0. Its ends are the ledges.
- // Leaving this box is a KO. The bottom is deep on purpose: a double jump and a recovery together climb about 7.5,
- // so anyone who keeps both can come back from nearly anywhere below the ledge.
+ floors:Floor[]        // floors[0] is the main one: keep it at x 0, y 0. Its ends are the ledges.
+ // Leaving this box is a KO. The bottom is deep on purpose, so anyone who keeps a jump and a recovery can come back
+ // from nearly anywhere below the ledge.
  blast:{x:number,top:number,bottom:number}
- water:number,respawn:number
- art:string            // background in public/, without the extension
- // Maps painted by art/maps.py bring their own platforms: set-<id> is one cut-out holding every floor, lift-<id> the
- // ride back in. Without it, floors are drawn as logs.
- set?:boolean
- dust?:[string,string] // solid ground below instead of water: what gets kicked up when someone hits it
- sky:[number,number,number],light:[number,number,number] // multiply the background and the actors
- moon?:boolean,sun?:boolean
+ ground:number,respawn:number // where falling fighters hit the dirt, and where they come back in
+ dust:[string,string]  // what gets kicked up down there
+ water?:[string,string] // a lake down there instead: its colour near the surface, then further down
+ open?:boolean         // the floor runs off both sides of the screen. Nobody can fall, only be knocked out of the picture
+ light:[number,number,number] // multiplies the platforms and the fighters
  music:Song
- shallow?:string,deep?:string,drift:string[] // water colours, then the colours of the leaves blowing past, if any
+ drift:string[]        // colours of the leaves blowing past, if any
 }
+// art/maps.py paints three files per map: the backdrop map-<id>, one cut-out holding every platform, set-<id>, and the
+// ride back in, lift-<id>.
 const day:[number,number,number]=[1,1,1]
 export const stages:Stage[]=[
- // Burlington. Nothing moves; every place has its own shape.
- {id:'hq',name:"HQ - Jovin's Basement",blurb:'The table, the ping-pong perch, the TV.',set:true,
-  floors:[{x:0,y:0,r:6.6},{x:-4.3,y:2.9,r:1.98},{x:4.45,y:3.7,r:1.74}],
-  blast:{x:12.8,top:12,bottom:-8.6},water:-8,respawn:5.9,art:'map-hq',sky:day,light:day,
+ {id:'hq',name:"HQ - Jovin's Basement",blurb:'Ping-pong perch, mini fridge, the TV and one hanging shelf.',
+  floors:[{x:0,y:0,r:10},{x:-7,y:2.9,r:1.98},{x:-3.1,y:1.7,r:0.95},{x:0.6,y:5.3,r:2.5},{x:7,y:3.7,r:1.74}],
+  blast:{x:16,top:14,bottom:-8.6},ground:-8,respawn:7.4,light:day,
   music:{bpm:144,key:0,lead:'square',feel:'drive'},dust:['#e2a261','#8d4f24'],drift:[]},
- {id:'school',name:'Aldershot High School',blurb:'Climb the bleachers, own the goalpost.',set:true,
-  floors:[{x:0,y:0,r:7.1},{x:-5.45,y:1.55,r:1.4},{x:-3.2,y:2.95,r:1.4},{x:3.7,y:3.6,r:1.8}],
-  blast:{x:13.1,top:12,bottom:-8.6},water:-8,respawn:5.8,art:'map-school',sky:day,light:day,
+ {id:'school',name:'Aldershot High School',blurb:'Climb the bleachers to the scoreboard. Own the goalpost.',
+  floors:[{x:0,y:0,r:10.6},{x:-8.4,y:1.5,r:1.4},{x:-6.1,y:2.9,r:1.4},{x:-3.8,y:4.3,r:1.4},{x:1.4,y:5.8,r:2},{x:6.1,y:3.6,r:2.1}],
+  blast:{x:16.6,top:14.5,bottom:-8.6},ground:-8,respawn:7.8,light:day,
   music:{bpm:156,key:5,lead:'square',feel:'drive'},dust:['#7ccf5a','#8a5a36'],drift:['#e0912f','#c2552e']},
- {id:'wingers',name:'Right Wingers Lot',blurb:'Two car roofs under one street lamp.',set:true,
-  floors:[{x:0,y:0,r:6.3},{x:-4.14,y:1.85,r:.98},{x:4.35,y:2.75,r:1.78},{x:.35,y:4.2,r:1.5}],
-  blast:{x:12.5,top:12.4,bottom:-8.6},water:-8,respawn:6.3,art:'map-wingers',sky:day,light:[.93,.92,1],
+ {id:'wingers',name:'Right Wingers Lot',blurb:'No edges. You can only be knocked out the sides or the top.',open:true,
+  floors:[{x:0,y:0,r:20},{x:-6.94,y:1.85,r:0.98},{x:-3.75,y:3.5,r:1.35},{x:0,y:4.7,r:2.1},{x:2.75,y:1.5,r:1.1},{x:6.7,y:2.75,r:1.78}],
+  blast:{x:14.6,top:14,bottom:-8.6},ground:-8,respawn:7,light:[.93,.92,1],
   music:{bpm:138,key:-2,lead:'sawtooth',feel:'night'},dust:['#8f8aa8','#4b4866'],drift:[]},
- {id:'beach',name:'Burlington Beach',blurb:'The smallest map. No room to run.',set:true,
-  floors:[{x:0,y:0,r:5.7},{x:-3.35,y:3.05,r:1.26},{x:3.15,y:2.35,r:1.25}],
-  blast:{x:12,top:12,bottom:-8.6},water:-8,respawn:5.5,art:'map-beach',sky:day,light:day,
-  music:{bpm:148,key:7,lead:'triangle',feel:'drive'},dust:['#fff0c4','#d9a862'],drift:[]},
- {id:'plains',name:"Wendy's Lot on Plains",blurb:'The widest map, one big sign to hold.',set:true,
-  floors:[{x:0,y:0,r:7.4},{x:0,y:3.45,r:2.85}],
-  blast:{x:13.4,top:12,bottom:-8.6},water:-8,respawn:5.9,art:'map-plains',sky:day,light:[1,.96,.94],
+ {id:'beach',name:'Burlington Beach',blurb:'The smallest map: a pier over the lake. The snack bar roof is prime real estate.',
+  floors:[{x:0,y:0,r:8.6},{x:-5.6,y:3.05,r:1.26},{x:0,y:4.2,r:2.3},{x:5,y:2.35,r:1.25}],
+  blast:{x:14.8,top:13.5,bottom:-8.6},ground:-4.6,respawn:6.6,light:day,
+  music:{bpm:148,key:7,lead:'triangle',feel:'drive'},dust:['#fff0c4','#d9a862'],water:['#2fc4e2','#0c5f9e'],drift:[]},
+ {id:'plains',name:"Wendy's Lot on Plains",blurb:'The widest map. One big sign, and a drive-thru on each side.',
+  floors:[{x:0,y:0,r:11.2},{x:0,y:3.6,r:3.6},{x:-7.6,y:2.3,r:1.5},{x:7.5,y:3,r:1.9}],
+  blast:{x:17.2,top:13.5,bottom:-8.6},ground:-8,respawn:6.4,light:[1,.96,.94],
   music:{bpm:152,key:2,lead:'square',feel:'drive'},dust:['#a58ba8','#5c4869'],drift:['#ff8a2b','#ffa93d']},
- {id:'gas',name:'Esso by Aldershot',blurb:'Pumps below, a whole second floor above.',set:true,
-  floors:[{x:0,y:0,r:6.7},{x:-2.55,y:1.85,r:.86},{x:2.55,y:1.85,r:.86},{x:0,y:4.5,r:4.25}],
-  blast:{x:12.8,top:13,bottom:-8.6},water:-8,respawn:6.6,art:'map-gas',sky:day,light:[.95,.94,1],
+ {id:'gas',name:'Esso by Aldershot',blurb:'Three pumps below, a whole second floor above.',
+  floors:[{x:0,y:0,r:10.2},{x:-4.2,y:1.85,r:0.86},{x:0,y:1.85,r:0.86},{x:4.2,y:1.85,r:0.86},{x:0,y:4.6,r:6},{x:-8.4,y:1.7,r:1.15},{x:8.6,y:3.3,r:1.2}],
+  blast:{x:16.2,top:14,bottom:-8.6},ground:-8,respawn:6.8,light:[.95,.94,1],
   music:{bpm:134,key:-5,lead:'sawtooth',feel:'night'},dust:['#a8a4c2','#5b5880'],drift:[]},
- // Back at the lake.
- {id:'falls',name:'Timber Falls',blurb:'Two side logs. The fair fight.',
-  floors:[{x:0,y:0,r:7},{x:-5,y:3.15,r:1.5},{x:5,y:3.15,r:1.5}],
-  blast:{x:13,top:12,bottom:-8.6},water:-4.4,respawn:5.4,art:'lake',sky:[1,1,1],light:[1,1,1],
-  music:{bpm:150,key:4,lead:'square',feel:'drive'},
-  shallow:'#1abde6',deep:'#055ca8',drift:['#9ed13a','#e8a53a']},
- {id:'moonlight',name:'Moonlit Stack',blurb:'Short log, three perches. Fight upward.',
-  floors:[{x:0,y:0,r:5.6},{x:-3.5,y:2.9,r:1.4},{x:3.5,y:2.9,r:1.4},{x:0,y:5.5,r:1.4}],
-  blast:{x:12,top:13.5,bottom:-8.6},water:-4.4,respawn:7.6,art:'lake',sky:[.2,.27,.52],light:[.8,.86,1.06],moon:true,
-  music:{bpm:132,key:2,lead:'triangle',feel:'night'},
-  shallow:'#2c5fae',deep:'#0b1c4d',drift:['#fff3a0','#d8ff8a']},
- {id:'drift',name:'Sunset Drift',blurb:'One wandering log. Mind the gaps.',
-  floors:[{x:0,y:0,r:6.3},{x:0,y:3.2,r:1.9,sway:4.3,period:9}],
-  blast:{x:12.6,top:12,bottom:-8.6},water:-4.4,respawn:5.8,art:'lake',sky:[1.12,.66,.6],light:[1.04,.93,.9],sun:true,
-  music:{bpm:160,key:-3,lead:'sawtooth',feel:'drive'},
-  shallow:'#f08a5d',deep:'#6a2c70',drift:['#ff8a4c','#ffd166']},
+ {id:'mcneill',name:'McNeill House',blurb:'Where Log got bitched.',
+  floors:[{x:0,y:0,r:9.6},{x:-6.3,y:3.4,r:2.3},{x:-2.3,y:1.8,r:.88},{x:0,y:5.6,r:2.2},{x:2.2,y:1.35,r:1.06},{x:6.3,y:3.4,r:2.3}],
+  blast:{x:15.6,top:14,bottom:-8.6},ground:-8,respawn:7.6,light:[1,.98,.96],
+  music:{bpm:140,key:3,lead:'triangle',feel:'drive'},dust:['#efe6d6','#9a8f86'],drift:[]},
 ]
 export const stageOf=(id:string)=>stages.find(s=>s.id===id)??stages[0]

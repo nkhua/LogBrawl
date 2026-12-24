@@ -1,12 +1,21 @@
 import type {Input,Match,Fighter} from './game.ts'
 import {kit,eats} from './characters.ts'
+import {reach} from './game.ts'
 
 export type Level=0|1|2
-export const newBrain=()=>({wait:0,seen:0,x:0,down:false,up:false,hold:0,reacted:false})
+export const newBrain=()=>({chain:'',go:false,wait:0,seen:0,x:0,down:false,up:false,hold:0,reacted:false})
 // [ticks between decisions, chance to swing in range, chance to dodge, chance to follow up]
 const skill=[[30,.34,.05,.25],[17,.5,.22,.55],[9,.72,.5,.85]]
 const sign=Math.sign,abs=Math.abs
 
+// In the air under, over or beside someone who can't act yet.
+function chase(p:Fighter,face:number,gap:number,dy:number):Input{
+ const x=gap>.4?face:0,near=gap<1.5
+ if(near&&dy>.5&&dy<2.7)return {x,up:true,hit:true,special:!!(p.string&64)&&p.jumps===0}
+ if(near&&Math.abs(dy)<1.3)return {x,hit:true}
+ if(near&&dy<-1&&dy>-3&&p.y>1)return {x,down:true,hit:true}
+ return {x,up:true,jump:dy>1.6&&p.jumps>0}
+}
 function recover(p:Fighter,edge:number,level:Level):Input{
  const home=-sign(p.x),out=abs(p.x)-edge
  if(p.hang)return {x:p.hang>16?home:0}
@@ -38,10 +47,19 @@ export function think(m:Match,i:number,level:Level):Input{
   return {x:run,hit:m.random()<.04+level*.05,jump:gap<2&&m.random()<.05}
  }
  if(p.move){
-  const chain=(kit(p).moves[p.move]!).next
   if(b.hold)b.hold--
-  return {x:0,hold:b.hold>0,hit:!!chain&&p.connected>0&&p.t%5===0&&m.random()<follow}
+  if(!p.landed||!q.stun)return {x:0,hold:b.hold>0}
+  // Decide once per hit whether to keep the string going, then pick the link that suits where they are flying.
+  if(b.chain!==p.move){b.chain=p.move;b.go=m.random()<follow}
+  if(!b.go)return none
+  if(p.move==='jab1')return {x:0,hit:true}
+  if(p.move==='jab2')return q.damage>85?{x:face,hit:true}:{x:0,down:true,hit:true}
+  if(p.ground)return gap<2.6&&p.jumps?{x:gap>.5?face:0,up:true,jump:true}:{x:face,special:true}
+  return chase(p,face,gap,dy)
  }
+ b.chain=''
+ // Someone is still flying from the last hit: go up after them.
+ if(!p.ground&&p.comboTime&&q.stun&&b.go&&gap<3)return chase(p,face,gap,dy)
  // Stay out of a bouncing Owen's way.
  if(q.bounce){
   const run=abs(p.x-face*1.5)>m.edge-1?face:-face
@@ -62,7 +80,7 @@ export function think(m:Match,i:number,level:Level):Input{
   return {x:m.random()<.3+level*.3?-face:0,jump:level>0&&m.random()<.03}
  }
  if(eats(p)&&p.buff&&!p.ate&&!p.inhaleWait&&!q.respawn&&!q.guard&&!q.hang&&gap>1.2&&gap<4.4&&abs(dy)<1.2&&abs(q.x)<m.edge&&m.random()<.012+level*.012)return {x:0,ult:true}
- if(p.meter>=100&&!p.buff&&(eats(p)||kit(p).ult==='bounce'||q.damage>35||p.damage>90)&&m.random()<.03+level*.03)return {x:0,ult:true}
+ if(p.meter>=100&&!p.buff&&(!reach[kit(p).ult]||m.inReach(p)[1].some(o=>o.damage>35||p.damage>90))&&m.random()<.03+level*.03)return {x:0,ult:true}
  if(b.wait-->0)return keep(p,b.x,b.down,m.edge)
  b.wait=Math.round(pace*(.6+m.random()*.8));b.down=false
  if(q.respawn>110&&p.ground&&m.random()<.25)return {x:0,taunt:true}

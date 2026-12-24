@@ -36,7 +36,11 @@ try{
  // Menus by keyboard alone
  const shows=id=>page.waitForSelector(id+':not([hidden])')
  assert.deepEqual(await page.locator('#home button').allTextContents(),['Play!','⚙'])
- await page.click('#options');await shows('#modal.help');await wait(500);await shot('controls');await page.click('#tunes');assert.match(await page.textContent('#tunes'),/off/);await page.click('#tunes');await page.click('#resume');pass('one Play button, everything else behind the cog')
+ await page.click('#options');await shows('#modal.help');await wait(500);await shot('controls');await page.click('#tunes');assert.match(await page.textContent('#tunes'),/off/);await page.click('#tunes')
+ // How to play: every page, every fighter, on whichever device you like
+ await page.click('#learn');await shows('#guide');assert.match(await page.textContent('#gbody'),/Attack.*Ultimate/s);await shot('guide-keys');await k.press('KeyD');await wait(80);assert.match(await page.textContent('#gbody'),/Create.*Options/s);await shot('guide-ps5')
+ await k.press('KeyS');for(const n of ['IP','Sriracha','Tank','Jov1in','Ethan','Hogarth']){await k.press('KeyD');await wait(60);assert.match(await page.textContent('.hero h2'),new RegExp(n))}await wait(400);await shot('guide-moves');await k.press('KeyS');await wait(80);assert.match(await page.textContent('#gbody'),/Follow-ups.*PS5 controller/s);await shot('guide-combos')
+ await k.press('Escape');assert.equal(await page.isVisible('#guide'),false);assert.ok(await page.isVisible('#modal'));await page.click('#resume');pass('one Play button, everything else behind the cog, and a full guide')
  // Two people on one keyboard. F starts, so that half of the keyboard is Player 1.
  const card=(i,q)=>page.locator('#slot'+i+' '+q).textContent(),cards=()=>page.evaluate(()=>[...document.querySelectorAll('.card')].map(c=>['human','cpu','off'].find(k=>c.classList.contains(k))))
  await k.press('KeyF');await shows('#fighters');await wait(300);assert.deepEqual(await cards(),['human','cpu','off','off']);assert.match(await card(0,'em'),/P1.*WASD/);await shot('select-solo')
@@ -47,9 +51,9 @@ try{
  await k.press('KeyF');await wait(250);assert.ok(await page.isVisible('#go'));await shot('select-ready');assert.ok(await page.isVisible('#fighters'));pass('nobody is rushed off the fighter screen')
  await k.press('KeyF')
  await shows('#stages');await page.waitForFunction(()=>[...document.querySelectorAll('[data-map]')].every(i=>i.style.backgroundImage),null,{timeout:60000});await wait(500);await shot('map-1')
- const dark=await page.evaluate(async()=>{const im=new Image();im.src=document.querySelector('[data-map=falls]').style.backgroundImage.slice(5,-2);await im.decode();const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,0,0,im.width,im.height/3,0,0,1,1);return g.getImageData(0,0,1,1).data[2]<120})
+ const dark=await page.evaluate(async()=>{const im=new Image();im.src=document.querySelector('[data-map=beach]').style.backgroundImage.slice(5,-2);await im.decode();const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(im,0,0,im.width,im.height/3,0,0,1,1);return g.getImageData(0,0,1,1).data[2]<120})
  assert.equal(dark,false,'map thumbnail is missing its background')
- for(const i of [2,3,4,5,6]){await k.press('KeyD');await wait(700);await shot('map-'+i)}
+ for(const i of [2,3,4,5,6,7]){await k.press('KeyD');await wait(700);await shot('map-'+i)}
  await k.press('KeyG');await shows('#fighters');assert.ok(await page.isVisible('#go'));await k.press('KeyG');await k.press('KeyG');await shows('#home');pass('backing out of every screen')
  await k.press('KeyF');await k.press('KeyJ');await k.press('KeyF');await k.press('KeyJ');await k.press('KeyF');await shows('#stages');await k.press('KeyA');await k.press('KeyF')
  pass('menus work without a mouse')
@@ -81,8 +85,11 @@ try{
  await wait(900);assert.match(await page.textContent('.plate:first-child q'),/Rage ×1\.[34]/);await shot('rage')
  await prime('m.players.forEach(p=>p.damage=0)');await wait(120);assert.equal(await page.isVisible('.plate q'),false);pass('rage shows on the plate and clears')
 
+ // Too far away: the button says so and keeps the bar
+ await prime('m.players.forEach((p,i)=>Object.assign(p,{meter:i?0:100,x:i?9:-9,y:0,vx:0,vy:0,damage:20,stun:0,move:"",guard:0,buff:0,stocks:3,respawn:0,hang:0,climb:0}));m.freeze=0')
+ await wait(120);assert.match(await page.textContent('.plate span'),/too far/);await k.press('KeyH');await wait(90);await shot('too-far');assert.equal((await me()).meter,100);assert.equal(await page.evaluate(()=>window.match.ultimate),0);pass('an ultimate out of range keeps its bar')
  // Both ultimates through the real keys
- for(const [i,key,name] of [[0,'h','Sam'],[1,'l','IP']]){
+ for(const [i,key,name] of [[0,'h','Hogarth'],[1,'l','IP']]){
   await prime('m.players.forEach((p,i)=>Object.assign(p,{meter:i==='+i+'?100:0,x:i?2.4:-2.4,y:0,vx:0,vy:0,damage:20,stun:0,move:"",guard:0,buff:0,stocks:3,respawn:0,hang:0,climb:0}));m.freeze=0')
   await wait(120);await shot('ready-'+name);await k.press(key)
   await page.waitForSelector('#arena[data-ultimate="'+name+'"]');await wait(420);await shot('ult-'+name+'-1')
@@ -100,7 +107,7 @@ try{
  await until(()=>window.match.winner===0);await wait(300);await shot('ko');await until(()=>window.match.outro>70);await shot('win')
  for(let i=0;i<4;i++){await k.press('KeyF');await k.press('Space')}
  await page.waitForSelector('#modal.end:not([hidden])');await k.press('Space');await wait(150);assert.ok(await page.isVisible('#modal'))
- await wait(700);assert.match(await page.textContent('.stats'),/1st.*Sam.*2nd.*IP/);await shot('results');pass('victory screen survives mashing and lists everyone')
+ await wait(700);assert.match(await page.textContent('.stats'),/1st.*Hogarth.*2nd.*IP/);await shot('results');pass('victory screen survives mashing and lists everyone')
  await k.press('Enter');await begun();pass('rematch')
 
  // Out to the menu, then a mirror match against CPUs on another map, by mouse
@@ -113,7 +120,7 @@ try{
  assert.deepEqual(await page.evaluate(()=>[window.match.stage.id,...window.match.players.map(p=>p.id)]),['school','ip','ip'])
  assert.ok(await page.evaluate(()=>window.match.players[1].dealt>0));pass('mouse flow, mirror match, second map')
  // Eat him
- await prime('m.freeze=0;m.players.forEach((p,i)=>Object.assign(p,{x:i?1.6:-1.6,y:0,vx:0,vy:0,move:"",stun:0,dodge:0,guard:0,respawn:0,hang:0,climb:0,inhale:0,belly:0,eaten:0,cookie:0,stocks:3,ate:false,buff:i?0:1100}))')
+ await prime('m.freeze=0;m.players.forEach((p,i)=>Object.assign(p,{x:i?1.6:-1.6,y:0,vx:0,vy:0,move:"",stun:0,dodge:0,guard:0,respawn:0,hang:0,climb:0,inhale:0,belly:0,eaten:0,cookie:0,stocks:3,ate:false,buff:i?0:1100,locked:i?200:0,lockKind:i?"speech":""}))')
  await wait(40);await k.press('KeyH')
  const ate=await page.waitForFunction(()=>window.match.players[1].eaten>0||!window.match.players[0].inhale&&window.match.players[0].inhaleWait>0,null,{timeout:20000});if(ate&&await page.evaluate(()=>window.match.players[1].eaten>0)){await wait(500);await shot('eaten');await until(()=>window.match.players[1].cookie>0);await wait(500);await shot('cookie');pass('eaten and turned into a cookie')}else pass('CPU got away from the inhale')
  await k.press('Escape');await wait(500);await page.click('#change');await shows('#fighters');assert.match(await card(0,'h2'),/IP/);pass('change fighters keeps the line-up')
@@ -122,11 +129,12 @@ try{
  const press=async(i,b,ms=90)=>{await page.evaluate(([i,b])=>{pads[i].buttons[b]={pressed:true,value:1}},[i,b]);await wait(ms);await page.evaluate(([i,b])=>{pads[i].buttons[b]={pressed:false,value:0}},[i,b]);await wait(90)}
  const stick=(i,x,y=0,rx=0,ry=0)=>page.evaluate(([i,...a])=>{pads[i].axes=a},[i,x,y,rx,ry])
  await page.evaluate(()=>{pads.forEach(p=>p.on=true)});await wait(200)
- await press(0,0);assert.match(await page.textContent('#toast'),/PS5 pad connected/);await page.evaluate(()=>document.activeElement?.blur());await press(0,0);await shows('#fighters');assert.match(await card(0,'em'),/P1.*PS5/)
+ await press(0,0);assert.match(await page.textContent('#toast'),/PS5 controller connected/);await page.evaluate(()=>document.activeElement?.blur());await press(0,0);await shows('#fighters');assert.match(await card(0,'em'),/P1 · PS5 controller$/)
+ await press(0,8);await shows('#guide');assert.match(await page.textContent('#gbody'),/Create/);await press(0,5);assert.equal(await page.locator('.hero').count(),1);await press(0,5);await press(0,4);await press(0,1);assert.equal(await page.isVisible('#guide'),false);assert.ok(await page.isVisible('#fighters'));pass('Create opens the guide from a controller')
  for(const i of [1,2,3])await press(i,0);assert.deepEqual(await cards(),['human','human','human','human']);assert.match(await page.textContent('#toast'),/Player 4/);await shot('pads-four')
  await press(3,1);assert.deepEqual(await cards(),['human','human','human','off']);await press(2,1);assert.deepEqual(await cards(),['human','human','off','off']);await press(0,3);assert.deepEqual(await cards(),['human','human','cpu','off']);await press(0,3);await press(0,3);assert.deepEqual(await cards(),['human','human','off','off']);pass('four pads join, leave and swap for CPUs')
- // P1 goes right to Nathan, P2 along to Owen. Both choose at once.
- while(!/Nathan/.test(await card(0,'h2')))await press(0,15);while(!/Owen/.test(await card(1,'h2'))){await stick(1,1);await wait(60);await stick(1,0);await wait(60)}await shot('pads-select')
+ // P1 goes right to Sriracha, P2 along to Tank. Both choose at once.
+ while(!/Sriracha/.test(await card(0,'h2')))await press(0,15);while(!/Tank/.test(await card(1,'h2'))){await stick(1,1);await wait(60);await stick(1,0);await wait(60)}await shot('pads-select')
  await press(0,0);await press(1,0);await press(1,0);await shows('#stages');await wait(300);await press(1,0);await begun()
  assert.deepEqual(await page.evaluate(()=>window.match.players.map(p=>p.id)),['nathan','owen'])
  await wait(300);await stick(0,1);await wait(350);await stick(0,0);assert.ok((await me()).x>-2.3);await press(0,0);assert.ok((await me()).y>0||(await me()).move==='');await wait(900)
@@ -137,7 +145,7 @@ try{
  await page.evaluate(()=>{pads[0].on=false});await shows('#modal.pause');assert.match(await page.textContent('#toast'),/P1.*disconnected/);await wait(500);await shot('pads-lost')
  await page.evaluate(()=>{pads[0].on=true});await wait(150);assert.match(await page.textContent('#toast'),/reconnected/);await press(0,9);assert.equal(await page.isVisible('#modal'),false);await press(1,9);assert.ok(await page.isVisible('#modal'));await wait(500);await press(1,1);assert.equal(await page.isVisible('#modal'),false);pass('unplug, reconnect, Options pauses and resumes')
  // Every new ultimate, by pressing triangle
- for(const [first,second,name] of [['nathan','sam','Nathan'],['owen','ip','Owen'],['jovin','ethan','Jovin'],['ethan','jovin','Ethan']]){
+ for(const [first,second,name] of [['nathan','sam','Sriracha'],['owen','ip','Tank'],['jovin','ethan','Jov1in'],['ethan','jovin','Ethan']]){
   await page.evaluate(([a,b])=>{window.prime=m=>{m.players.forEach((p,i)=>Object.assign(p,{id:i?b:a,x:i?2.4:-2.4,y:0,vx:0,vy:0,meter:i?0:100,damage:20,stun:0,move:'',guard:0,locked:0,lockKind:'',bounce:0,stocks:3,respawn:0,hang:0,climb:0,dodge:0,defense:0,ground:true,taunt:0}));m.freeze=0;m.balls=[]}},[first,second])
   await wait(150);await press(0,3);await page.waitForSelector('#arena[data-ultimate="'+name+'"]');await wait(480);await shot('ult-'+name+'-1')
   await until(()=>window.match.ultLength-window.match.ultimate>118||!window.match.ultimate);await shot('ult-'+name+'-2');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});await wait(350);await shot('ult-'+name+'-3')
@@ -151,8 +159,8 @@ try{
  for(const i of [0,1,2])await press(i,0);await press(0,9);await wait(150);assert.ok(await page.isVisible('#go'));await press(0,9);await shows('#stages');await wait(300);await press(0,0);await begun();await wait(1500);await shot('four')
  assert.equal(await page.locator('.plate').count(),4);assert.deepEqual(await page.locator('.tag').allTextContents(),['P1','P2','P3','CPU'])
  // Everyone falls asleep at once
- await prime('m.freeze=0;m.balls=[];m.players.forEach((p,i)=>Object.assign(p,{id:["nathan","sam","ip","ethan"][i],x:[-3,-.5,2,4.5][i],y:0,vx:0,vy:0,ground:true,meter:i?0:100,move:"",stun:0,stop:0,guard:0,respawn:0,hang:0,climb:0,dodge:0,locked:0,bounce:0,defense:0,taunt:0}))')
- await wait(120);await press(0,3);await page.waitForSelector('#arena[data-ultimate="Nathan"]');await until(()=>window.match.ultLength-window.match.ultimate>140||!window.match.ultimate);await shot('four-speech');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});assert.equal(await page.evaluate(()=>window.match.players.filter(p=>p.locked).length),3)
+ await prime('m.freeze=0;m.balls=[];m.players.forEach((p,i)=>Object.assign(p,{id:["nathan","sam","ip","ethan"][i],x:[-3,-1,1.2,3.4][i],y:0,vx:0,vy:0,ground:true,meter:i?0:100,move:"",stun:0,stop:0,guard:0,respawn:0,hang:0,climb:0,dodge:0,locked:0,bounce:0,defense:0,taunt:0}))')
+ await wait(120);await press(0,3);await page.waitForSelector('#arena[data-ultimate="Sriracha"]');await until(()=>window.match.ultLength-window.match.ultimate>140||!window.match.ultimate);await shot('four-speech');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});assert.equal(await page.evaluate(()=>window.match.players.filter(p=>p.locked).length),3)
  // Knock three out in turn; the match only ends with the last
  for(const n of [3,2,1]){await prime('m.freeze=0;Object.assign(m.players['+n+'],{x:40,y:0,vx:0,stocks:1,locked:0,respawn:0,by:0,byTime:99,eaten:0})');await wait(500);if(n>1){assert.equal(await page.evaluate(()=>window.match.winner),-1);await shot('four-out-'+n)}}
  await shows('#modal.end');await wait(1500);assert.match(await page.textContent('.stats'),/1st.*2nd.*3rd.*4th/);await shot('four-results');pass('four-way fight, one at a time, down to a winner')

@@ -101,6 +101,11 @@ class Ink:
             s.poly([(x-3*k, y+2), (x+d, y-h), (x+3*k, y+2)], tone(colour, s.r.uniform(-.15, .2)), 0)
     def speckle(s, x, y, w, h, colours, n, lo=1.5, hi=4, sy=.6):
         for _ in range(n): r = s.r.uniform(lo, hi); s.oval(s.r.uniform(x, x+w), s.r.uniform(y, y+h), r, r*sy, s.r.choice(colours), 0)
+    def stamp(s, file, box, x, y, k):
+        """Paste part of another picture, scaled by k."""
+        from PIL import Image
+        im = Image.open(file).convert('RGBA').crop(box); im = im.resize((round(im.width*k), round(im.height*k)), Image.LANCZOS).convert('RGBa'); r, g, b, a = im.split()
+        data = bytearray(Image.merge('RGBa', (b, g, r, a)).tobytes()); s.c.set_source_surface(cairo.ImageSurface(cairo.FORMAT_ARGB32, *im.size, data, im.width*4), x, y); s.c.paint()
     def image(s):
         from PIL import Image
         return Image.frombuffer('RGBA', (s.w, s.h), bytes(s.surf.get_data()), 'raw', 'BGRa', s.surf.get_stride(), 1)

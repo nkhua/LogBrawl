@@ -87,7 +87,7 @@ export function createMenu(on:{pad(seat:number):{kind?:Kind,name:string},start(c
   }else on.preview(null)
   if(next==='fighters')draw()
  }
- const key=(k:Kind,b:'south'|'east'|'north'|'west'|'start')=>'<kbd>'+glyph(k,b)+'</kbd>'
+ const key=(k:Kind,b:'south'|'east'|'north'|'west'|'start'|'share')=>'<kbd>'+glyph(k,b)+'</kbd>'
  // Hints speak the language of whatever the leader is holding.
  const leader=()=>kindOf(slots[lead()]?.device??'')
  const painted:string[]=[]
@@ -104,7 +104,7 @@ export function createMenu(on:{pad(seat:number):{kind?:Kind,name:string},start(c
    card.className='card '+s.kind+(s.locked?' ready':'')+(open?' open':'')+(s.kind==='cpu'&&!s.locked&&i===waiting()&&slots[lead()]?.locked?' picking':'')+(s.kind!=='off'&&!c?' mystery':'')
    card.querySelector('em')!.textContent=s.kind==='off'?'':s.kind==='cpu'?'CPU · '+levels[level]:'P'+(i+1)+(s.device?' · '+nameOf(s.device):'')
    card.querySelector('h2')!.textContent=s.kind==='off'?'Empty':open?'Press a button':c?c.name:'Random'
-   card.querySelector('p')!.textContent=s.kind==='off'?'Press any button to join':open?'Pad or keyboard':c?c.ultName:'Anyone could turn up'
+   card.querySelector('p')!.innerHTML=s.kind==='off'?'Press any button to join':open?'Pad or keyboard':c?c.trait+'<br><small>Ultimate: '+c.ultName+'</small>':'Anyone could turn up'
    card.querySelector('dl')!.innerHTML=c&&!open?Object.entries(c.bars).map(([k,v])=>'<dt>'+k+'</dt><dd><s style="width:'+v*20+'%"></s></dd>').join(''):''
    const canvas=card.querySelector('canvas')!,want=c&&!open?c.id+s.locked:''
    if(painted[i]!==want){painted[i]=want;if(c&&!open)paintFighter(canvas,c.id,s.locked);else{canvas.dataset.show='';canvas.getContext('2d')!.clearRect(0,0,canvas.width,canvas.height)}}
@@ -115,7 +115,7 @@ export function createMenu(on:{pad(seat:number):{kind?:Kind,name:string},start(c
   el('level').hidden=!slots.some(s=>s.kind==='cpu');el('level').textContent='CPU level: '+levels[level]
   el('ask').textContent=done?'Ready to brawl':mine?.locked&&waiting()>=0?'Pick for CPU '+(waiting()+1):humans().length>1?'Choose your fighters':'Choose your fighter'
   el('go').hidden=!done;el('go').innerHTML='Ready! '+(k?key(k,'south'):'<kbd>F</kbd>')+' Pick a map'
-  el('keys').innerHTML=(k?key(k,'south')+'pick'+key(k,'east')+'back'+key(k,'north')+'add CPU'+key(k,'west')+'CPU level':mine?.device==='k1'?'<kbd>←</kbd><kbd>→</kbd> move <kbd>J</kbd> pick <kbd>K</kbd> back <kbd>I</kbd> add CPU <kbd>O</kbd> CPU level':'<kbd>A</kbd><kbd>D</kbd> move <kbd>F</kbd> pick <kbd>G</kbd> back <kbd>R</kbd> add CPU <kbd>T</kbd> CPU level')
+  el('keys').innerHTML=(k?key(k,'south')+'pick'+key(k,'east')+'back'+key(k,'north')+'add CPU'+key(k,'west')+'CPU level'+key(k,'share')+'controls':mine?.device==='k1'?'<kbd>←</kbd><kbd>→</kbd> move <kbd>J</kbd> pick <kbd>K</kbd> back <kbd>I</kbd> add CPU <kbd>O</kbd> CPU level <kbd>C</kbd> controls':'<kbd>A</kbd><kbd>D</kbd> move <kbd>F</kbd> pick <kbd>G</kbd> back <kbd>R</kbd> add CPU <kbd>T</kbd> CPU level <kbd>C</kbd> controls')
    +(slots.some(s=>s.kind!=='human')?' <i>Friends join by pressing any button on a controller'+(seatOf('k1')<0?', or J':seatOf('k0')<0?', or F':'')+'</i>':'')
  }
  function drawMaps(){

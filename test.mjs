@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks} from './src/game.ts'
-import {roster} from './src/characters.ts'
+import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks,reach} from './src/game.ts'
+import {roster,hops} from './src/characters.ts'
 import {stages} from './src/stages.ts'
 import {looks,atlases} from './src/looks.ts'
 import {Controllers,buttonsOf} from './src/controllers.ts'
 import {createMusic,menuSong} from './src/music.ts'
-import {sam,ip as ipMoves} from './src/moves.ts'
+import {sam,ip as ipMoves,links} from './src/moves.ts'
 import {frameFor,poseFor} from './src/motion.ts'
 
-// Sam against IP on Timber Falls, with IP as Player 1 when asked.
+// Sam against IP at HQ, with IP as Player 1 when asked. Fighters keep their short ids here; the names on screen are in characters.ts.
 class Match extends Bout{constructor(ip=false,seed=1){super({fighters:ip?['ip','sam']:['sam','ip'],seed})}}
 const pair=(a,b,stage)=>new Bout({fighters:[a,b],stage,seed:3})
 const cast=(a,b)=>{const m=pair(a,b);m.players[0].meter=100;step(m,1,{ult:true});return m}
@@ -23,18 +23,18 @@ function airborne(p,x,y,vy=0){Object.assign(p,{x,y,vy,ground:false,jumps:1,coyot
 test('grabs the ledge, climbs up, and lets go on purpose',()=>{
  for(const dir of [1,-1]){
   const m=new Match(),p=m.players[0]
-  airborne(p,dir*7.2,-.4,-1)
+  airborne(p,dir*10.2,-.4,-1)
   step(m);assert.ok(p.hang)
   step(m,12);step(m,1,{x:-dir});assert.ok(p.climb)
-  step(m,14);assert.ok(p.ground);assert.equal(p.y,0);assert.ok(Math.abs(p.x)<7)
-  airborne(p,dir*7.2,-.4,-1);p.regrab=0
+  step(m,14);assert.ok(p.ground);assert.equal(p.y,0);assert.ok(Math.abs(p.x)<10)
+  airborne(p,dir*10.2,-.4,-1);p.regrab=0
   step(m);assert.ok(p.hang);step(m,1,{down:true});step(m,3)
   assert.equal(p.hang,0);assert.ok(p.y< -1.6)
  }
 })
 test('jumps onto a platform, then drops through it',()=>{
- const m=new Match(),p=m.players[0];p.x=-5
- step(m,1,{jump:true});step(m,45);assert.equal(p.y,3.15)
+ const m=new Match(),p=m.players[0];p.x=-7
+ step(m,1,{jump:true});step(m,50);assert.equal(p.y,2.9)
  step(m,40,{down:true});assert.equal(p.y,0)
 })
 test('double jump and one upward recovery per airtime',()=>{
@@ -44,7 +44,7 @@ test('double jump and one upward recovery per airtime',()=>{
  step(m,29);step(m,1,{special:true});assert.equal(p.move,'dash')
 })
 test('your own jumps never carry you over the ceiling',()=>{
- for(const [x,y] of [[0,0],[5,3.15]]){
+ for(const [x,y] of [[0,0],[.6,5.3]]){
   const m=new Match(),p=m.players[0];Object.assign(p,{x,y})
   step(m,1,{jump:true});while(p.vy>.3)step(m)
   step(m,1,{jump:true});while(p.vy>.3)step(m)
@@ -86,7 +86,7 @@ test('a dash connects at every range from point blank',()=>{
  }
 })
 test('same-tick trades hurt both fighters',()=>{
- const [m,p,q]=duel()
+ const m=pair('sam','sam'),[p,q]=m.players;p.x=-.65;q.x=.65
  step(m,1,{hit:true},{hit:true});step(m,12)
  assert.ok(p.damage>0&&q.damage>0)
 })
@@ -112,13 +112,13 @@ test('a dodge passes through an attack and cannot be spammed',()=>{
  step(m,10);step(m,1,{},{dodge:true});assert.equal(q.dodge,0)
 })
 test('a held direction pauses at the edge and at respawn',()=>{
- const m=new Match(),p=m.players[0];p.x=-6.5
+ const m=new Match(),p=m.players[0];p.x=-9.5
  step(m,10,{x:-1});assert.ok(p.teeter>0);assert.ok(p.ground)
  let n=0;while(p.stocks===3&&n++<400)step(m,1,{x:-1})
- assert.equal(p.stocks,2);step(m,110,{x:-1});assert.ok(p.respawn>0);assert.equal(p.y,5.4)
+ assert.equal(p.stocks,2);step(m,110,{x:-1});assert.ok(p.respawn>0);assert.equal(p.y,m.stage.respawn)
 })
 test('the ultimate pauses the match and IP gets 1200 playable ticks',()=>{
- const m=new Match(true),p=m.players[0];p.meter=100;m.players[1].x=6.5;p.x=-6
+ const m=new Match(true),p=m.players[0];p.meter=100;m.players[1].x=8;p.x=-8
  step(m,1,{ult:true});step(m,ticks(ultSteps.cookie),{x:1})
  assert.equal(m.time,18000);assert.equal(p.buff,1200);assert.equal(p.meter,0)
  step(m,1199);assert.equal(p.buff,1);step(m);assert.equal(p.buff,0)
@@ -170,7 +170,7 @@ test('pose selection covers sprint, takeoff, descent, landing and hanging',()=>{
  step(m,34);assert.equal(frameFor(p),3)
  while(!p.ground)step(m)
  assert.equal(frameFor(p),1)
- airborne(p,7.3,-.2,-1);step(m);assert.equal(frameFor(p),15)
+ airborne(p,10.3,-.2,-1);step(m);assert.equal(frameFor(p),15)
 })
 function feast(gap=3,victim={}){
  const m=new Match(true),[p,q]=m.players;p.x=-gap/2;q.x=gap/2;p.buff=1000
@@ -202,12 +202,12 @@ test('hits on a cookie take bites and heal IP, and the cookie ends with the buff
  m.freeze=0;p.buff=1;step(m,2);assert.equal(q.cookie,0)
 })
 test('eating someone over the water does not drown both',()=>{
- const m=new Match(true),[p,q]=m.players;p.buff=1000;airborne(p,8,1);airborne(q,9.5,1)
+ const m=new Match(true),[p,q]=m.players;p.buff=1000;airborne(p,11,1);airborne(q,12.5,1)
  step(m,1,{ult:true});for(let i=0;i<30&&!q.eaten;i++){q.y=p.y;q.vy=0;step(m)}
  assert.ok(q.eaten);while(q.eaten)step(m);assert.equal(p.stocks,3);assert.equal(q.stocks,3)
 })
 test('percent cuts both ways: hurt fighters fly further and hit harder',()=>{
- const smash=(own,theirs)=>{const m=pair('sam','ip','falls'),[a,q]=m.players;a.x=0;q.x=1.3;a.dir=1;a.damage=own;q.damage=theirs
+ const smash=(own,theirs)=>{const m=pair('sam','ip','hq'),[a,q]=m.players;a.x=0;q.x=1.3;a.dir=1;a.damage=own;q.damage=theirs
   for(let i=0;i<40;i++){m.tick([{x:i<3?1:0,hit:i===0},{x:0}]);const e=m.events.find(e=>e.kind==='hit');if(e)return e}}
  assert.equal(rage({damage:rageFrom}),0);assert.equal(rage({damage:rageFull}),1);assert.equal(rage({damage:900}),1)
  const calm=smash(0,50),mad=smash(rageFull,50)
@@ -215,15 +215,15 @@ test('percent cuts both ways: hurt fighters fly further and hit harder',()=>{
  // Each extra 50% on the victim adds more launch than the last.
  const far=[0,50,100,150,200].map(d=>smash(0,d).power),gain=far.slice(1).map((v,i)=>v-far[i])
  for(let i=1;i<gain.length;i++)assert.ok(gain[i]>=gain[i-1]-1e-9,gain.join())
- assert.ok(!smash(0,50).lethal);assert.ok(smash(0,120).lethal);assert.ok(!smash(0,90).lethal);assert.ok(smash(rageFull,90).lethal)
+ assert.ok(!smash(0,60).lethal);assert.ok(smash(0,135).lethal);assert.ok(!smash(0,105).lethal);assert.ok(smash(rageFull,105).lethal)
 })
 test('crossing 100% announces rage once, and a lost stock clears it',()=>{
- const m=pair('sam','ip','falls'),[a,q]=m.players;q.damage=95;let seen=0
+ const m=pair('sam','ip','hq'),[a,q]=m.players;q.damage=95;let seen=0
  for(let i=0;i<4;i++){a.x=0;q.x=1.3;q.y=0;q.vx=q.vy=0;q.stun=0;q.ground=true;m.freeze=0;for(let t=0;t<12;t++){m.tick([{x:0,hit:t===0},{x:0}]);seen+=m.events.filter(e=>e.kind==='rage').length}}
- assert.equal(seen,1);q.x=20;m.freeze=0;step(m,2);assert.equal(rage(q),0)
+ assert.equal(seen,1);q.x=30;m.freeze=0;step(m,2);assert.equal(rage(q),0)
 })
 // ---- Three and four fighters
-const brawl=(cast,stage='falls',seed=5)=>new Bout({fighters:cast,stage,seed})
+const brawl=(cast,stage='hq',seed=5)=>new Bout({fighters:cast,stage,seed})
 const line=(m,...xs)=>m.players.forEach((p,i)=>Object.assign(p,{x:xs[i],y:0,vx:0,vy:0,ground:true}))
 const all=(m,n,i=-1,k={})=>{for(let t=0;t<n;t++)m.tick(m.players.map((_,j)=>j===i&&!t?{x:0,...k}:{x:0}))}
 test('three and four fighters finish a match on every map with a full set of places',()=>{
@@ -252,11 +252,75 @@ test('a fighter who is out stays out, and the match goes on until one is left',(
  const x=a.x;all(m,60,0,{jump:true,hit:true});assert.equal(a.x,x);assert.equal(a.move,'');assert.notEqual(b.foe,0);assert.notEqual(c.foe,0)
  b.stocks=1;b.x=30;b.stun=0;all(m,3);assert.equal(m.winner,2);assert.equal(b.place,2);assert.equal(c.place,1)
 })
-test('ultimates in a crowd: the speech bores everyone, the stampede flattens one side',()=>{
- let m=brawl(['nathan','sam','ip','owen']);m.players[0].meter=100;all(m,1,0,{ult:true});all(m,ticks(ultSteps.speech));assert.deepEqual(m.players.map(p=>p.lockKind),['','speech','speech','speech'])
- m=brawl(['ethan','sam','ip','owen']);line(m,0,-4,2,4);m.players[0].meter=100;all(m,1,0,{ult:true});assert.deepEqual(m.targets,[2])
- m=brawl(['sam','jovin','ip','owen']);line(m,0,-4,2,4);m.players[0].meter=100;all(m,1,0,{ult:true});assert.deepEqual([...m.targets].sort(),[2,3]);all(m,ticks(ultSteps.crowd))
- assert.equal(m.players[1].damage,0);assert.equal(m.players[2].damage,34);assert.equal(m.players[3].damage,34)
+test('ultimates only reach people in range, and out of range they cost nothing',()=>{
+ const four=(id,...xs)=>{const m=brawl([id,...['sam','ip','owen','jovin'].filter(x=>x!==id).slice(0,3)]);line(m,...xs);m.players[0].meter=100;m.players[0].dir=1;all(m,1,0,{ult:true});return m}
+ // The speech carries both ways, but only so far.
+ let m=four('nathan',0,-4,6,9);assert.deepEqual([...m.targets].sort(),[1,2]);all(m,ticks(ultSteps.speech));assert.deepEqual(m.players.map(p=>p.lockKind),['','speech','speech',''])
+ // The stampede takes everyone in front, near enough, and nobody behind.
+ m=four('sam',0,-4,2,8.5);assert.deepEqual([...m.targets].sort(),[2,3]);all(m,ticks(ultSteps.crowd));assert.deepEqual(m.players.slice(1).map(p=>p.damage),[0,34,34])
+ m=four('sam',0,-4,2,9.5);assert.deepEqual(m.targets,[2])
+ // The other two pick the closest one in front.
+ for(const id of ['jovin','ethan']){m=four(id,0,-1,5,3);assert.deepEqual(m.targets,[3],id)}
+ // Someone on a roof far above is out of reach.
+ m=brawl(['ethan','sam']);line(m,0,2);Object.assign(m.players[1],{y:5.3});assert.equal(m.inReach(m.players[0])[1].length,0)
+ for(const id of ['sam','nathan','jovin','ethan']){
+  m=pair(id,'ip');m.players[0].x=-9;m.players[1].x=9;m.players[0].meter=100;step(m,1,{ult:true});assert.equal(m.ultimate,0,id);assert.equal(m.players[0].meter,100);assert.ok(m.events.some(e=>e.kind==='deny'&&e.move==='reach'))
+  m.players[1].x=-9+reach[roster.find(c=>c.id===id).ult].x-.5;for(let i=0;i<8;i++)step(m);step(m,1,{ult:true});assert.ok(m.ultimate>0,id)
+ }
+ // The two that power up their owner work anywhere.
+ for(const id of ['ip','owen']){m=pair(id,'sam');m.players[0].x=-9;m.players[1].x=9;m.players[0].meter=100;step(m,1,{ult:true});assert.ok(m.ultimate>0,id)}
+})
+test('the meter takes a real fight to fill, longer still in a crowd',()=>{
+ const hits=n=>{const m=brawl(['sam','ip','owen','jovin'].slice(0,n)),[p,q]=m.players;let c=0;while(p.meter<100&&c<99){m.launch(q,p,sam.heavy.hits[0]);q.damage=0;p.comboTime=p.combo=0;c++}return c}
+ assert.ok(hits(2)>=13,'duel '+hits(2));assert.ok(hits(4)>=hits(2)*1.8)
+})
+// ---- Combos
+// Presses each move of a string the moment the one before it lands. Returns what connected before the target could act again.
+function string(id,foe,percent,list){
+ const m=pair(id,foe),[p,q]=m.players,seq=[...list],got=[];p.x=-.6;q.x=.6;q.damage=percent
+ const press=(next,f,gap)=>({jab1:{x:0,hit:true},jab2:{x:0,hit:true},low:{x:0,down:true,hit:true},heavy:{x:f,hit:true},dash:{x:0,special:true},nair:{x:gap>.3?f:0,hit:true},uair:{x:gap>.3?f:0,up:true,hit:true},up:{x:gap>.3?f:0,up:true,special:true}})[next]
+ for(let t=0;t<240;t++){
+  const dx=q.x-p.x,f=Math.sign(dx)||1,gap=Math.abs(dx),dy=q.y-p.y,next=seq[0];let k={x:p.ground?0:gap>.3?f:0}
+  if(next&&(!p.move||p.landed)&&!m.freeze){
+   const near={nair:gap<1.7&&Math.abs(dy)<1.4,uair:gap<1.2&&dy<2.7&&dy>-.4,up:gap<1.2&&dy<2.7&&dy>-.6}[next]??true
+   if(next==='jump'){if(!p.ground&&p.vy>5)seq.shift();else k={x:gap>.4?f:0,up:true,jump:true}}else k=near?press(next,f,gap):{x:f,up:true}
+  }
+  const held=q.stun>0||m.freeze>0;m.tick([k,{x:0}]);if(p.move&&p.move===seq[0]&&p.t<=8)seq.shift()
+  const e=m.events.find(e=>e.kind==='hit'&&e.who===1)
+  if(e){if(got.length&&!held)break;got.push(e.move);if(e.lethal)break}else if(got.length&&!q.stun&&!m.freeze)break
+ }
+ return got.join('>')
+}
+test('every combo in the guide is a real one, for everyone, on light and heavy targets',()=>{
+ for(const {id} of roster)for(const foe of ['jovin','owen'].filter(x=>x!==id))for(const percent of [0,20,40]){
+  const at=id+' on '+foe+' at '+percent
+  // Tank's legs are too short to keep the long one going once a light target is hurt.
+  if(id!=='owen'||percent<40)assert.equal(string(id,foe,percent,['jab1','jab2','low','jump','nair']),'jab1>jab2>low>nair',at)
+  assert.equal(string(id,foe,percent,['dash','jump','nair']),'dash>nair',at)
+  assert.equal(string(id,foe,percent,['low','jump','uair','up']),'low>uair>up',at)
+  assert.equal(string(id,foe,percent,['jab1','jab2','heavy']),'jab1>jab2>heavy',at)
+ }
+})
+test('only a hit that lands can be cut short, and long strings fade',()=>{
+ // Whiffed: the jump waits for the whole move. Landed: it comes out early.
+ const wait=gap=>{const [m,p]=duel(false,gap);step(m,1,{down:true,hit:true});let n=0;while(p.ground&&n<60){step(m,1,{jump:n>8&&n%4===0});n++}return n}
+ assert.ok(wait(1.3)<wait(6)-4,wait(1.3)+' vs '+wait(6))
+ const m=new Match(),[p,q]=m.players,h={dmg:20,base:0,grow:0,angle:40},dealt=[];p.move='heavy'
+ for(let i=0;i<9;i++){const was=q.damage;p.move='heavy';m.launch(q,p,h);dealt.push(q.damage-was);p.damage=0}
+ assert.deepEqual(dealt.slice(0,3),[20,20,20]);assert.ok(dealt[8]<=10,dealt.join())
+ for(const [from,to] of Object.entries(links))assert.ok(!to.includes(from),from+' cannot follow itself')
+})
+test('the six fighters really are different',()=>{
+ const spread=k=>{const v=roster.map(c=>c[k]);return Math.max(...v)/Math.min(...v)}
+ assert.ok(spread('speed')>1.9&&spread('air')>1.7&&spread('grip')>2.5&&spread('weight')>1.25&&spread('haste')>1.35&&spread('gravity')>1.4)
+ const arm=c=>{const h=c.moves.heavy.hits[0];return h.x+h.w},by=id=>roster.find(c=>c.id===id)
+ assert.ok(arm(by('ethan'))>arm(by('jovin'))*1.4);assert.ok(by('owen').moves.heavy.hits[0].dmg>by('jovin').moves.heavy.hits[0].dmg*1.5);assert.equal(hops({id:'jovin'}),3)
+ // Tank shrugs off a jab while winding up. Nobody else does.
+ for(const [id,stands] of [['owen',true],['sam',false]]){const m=pair(id,'jovin'),[p,q]=m.players;p.x=-.6;q.x=.6;p.move='heavy';p.t=4;m.launch(p,q,{dmg:4,base:4,grow:1,angle:30});assert.equal(p.move==='heavy',stands,id);assert.equal(p.damage,4)}
+})
+test('two IPs inhaling at once cannot swallow each other',()=>{
+ const m=pair('ip','ip'),[p,q]=m.players;p.x=-1;q.x=1;p.buff=q.buff=1000;step(m,1,{ult:true},{ult:true});for(let i=0;i<60;i++)step(m)
+ assert.ok(!(p.eaten&&q.eaten));for(let i=0;i<700;i++)step(m);assert.ok(!p.eaten&&!q.eaten&&!p.belly&&!q.belly)
 })
 test('hitting IP with his mouth full sets the meal free',()=>{
  const m=brawl(['ip','sam','owen']);line(m,0,1,-5);const [p,q,c]=m.players;p.dir=1;p.buff=1000;all(m,1,0,{ult:true});for(let i=0;i<60&&!q.eaten;i++)all(m,1)
@@ -269,13 +333,13 @@ test('time running out ranks everyone, and a dead heat is a draw',()=>{
 test('everyone has something to say to everyone',()=>{
  const text=readFileSync(new URL('src/victory.ts',import.meta.url),'utf8');for(const a of roster){const row=text.match(new RegExp('\\n '+a.id+':\\{(.*)\\},'))?.[1]??'';for(const b of roster)assert.ok(row.includes(b.id+":'"),a.id+' to '+b.id)}
 })
-test('the Burlington maps are static, painted and all laid out differently',()=>{
- const local=stages.filter(s=>s.set);assert.deepEqual(local.map(s=>s.id),['hq','school','wingers','beach','plains','gas']);assert.equal(stages[0].id,'hq')
- for(const s of local){
-  assert.ok(s.floors.every(f=>!f.sway),s.id);assert.ok(s.dust)
-  for(const file of [s.art,'set-'+s.id,'lift-'+s.id])assert.ok(existsSync(new URL('public/'+file+'.webp',import.meta.url)),file)
+test('every map is painted, roomy and laid out differently',()=>{
+ assert.deepEqual(stages.map(s=>s.id),['hq','school','wingers','beach','plains','gas','mcneill'])
+ for(const s of stages){
+  assert.ok(s.floors[0].r>=8.6&&s.floors.length>=4,s.id)
+  for(const file of ['map-'+s.id,'set-'+s.id,'lift-'+s.id])assert.ok(existsSync(new URL('public/'+file+'.webp',import.meta.url)),file)
  }
- assert.equal(new Set(local.map(s=>JSON.stringify(s.floors))).size,local.length)
+ assert.equal(new Set(stages.map(s=>JSON.stringify(s.floors))).size,stages.length)
 })
 test('any two fighters can meet on any map, mirrors included, and finish a match',()=>{
  for(const stage of stages)for(const a of roster)for(const b of roster){
@@ -283,6 +347,12 @@ test('any two fighters can meet on any map, mirrors included, and finish a match
   while(m.winner<0)m.tick([m.cpu(1,0),m.cpu(1,1)])
   assert.ok(m.time<matchTicks);assert.equal(m.players[0].id,a.id)
  }
+})
+test('nobody can fall off the lot, only be launched off it',()=>{
+ const m=new Bout({stage:'wingers'}),[p,q]=m.players;p.x=-9;q.x=9
+ for(let i=0;i<600;i++)m.tick([{x:-1,jump:i%50===0},{x:1,special:i%70===0}])
+ assert.equal(p.stocks,3);assert.equal(q.stocks,3);assert.ok(p.y>=0&&Math.abs(p.x)<=m.edge+.5)
+ q.x=m.edge-1;q.damage=150;m.launch(q,p,{...sam.heavy.hits[0]},0,1,1);for(let i=0;i<90;i++)step(m);assert.equal(q.stocks,2)
 })
 test('CPUs stay on every map when left alone',()=>{
  for(const stage of stages){let falls=0
@@ -293,27 +363,21 @@ test('CPUs stay on every map when left alone',()=>{
 test('ledges and platforms work on every map',()=>{
  for(const stage of stages){
   const m=new Bout({stage:stage.id}),p=m.players[0]
-  airborne(p,m.edge+.2,-.4,-1);step(m);assert.ok(p.hang,stage.id);step(m,12);step(m,1,{x:-1});step(m,14);assert.ok(p.ground)
+  if(!stage.open){airborne(p,m.edge+.2,-.4,-1);step(m);assert.ok(p.hang,stage.id);step(m,12);step(m,1,{x:-1});step(m,14);assert.ok(p.ground)}
   m.players[1].x=-m.edge+1
   stage.floors.slice(1).forEach((f,i)=>{airborne(p,m.floors[i+1][0],f.y+1,-1);step(m,30);assert.equal(p.y,f.y,stage.id+' '+i)})
  }
 })
-test('a drifting log carries whoever stands on it',()=>{
- const m=new Bout({stage:'drift'}),p=m.players[0],n=m.stage.floors.findIndex(f=>f.sway)
- airborne(p,m.floors[n][0],m.stage.floors[n].y+.5,-1);step(m,30)
- const gap=p.x-m.floors[n][0],x=p.x;step(m,100)
- assert.ok(p.ground);assert.ok(Math.abs(p.x-x)>1);assert.ok(Math.abs(p.x-m.floors[n][0]-gap)<.01)
-})
 test('every fighter has art and sensible data, every map is well formed',()=>{
  for(const c of roster){const l=looks[c.id];assert.ok(l,c.id);assert.equal(atlases[c.id].frames.length,16);for(const k of Object.keys(sam))assert.ok(c.moves[k],c.id+' '+k);for(const still of [l.win,l.taunt,l.cutin])assert.ok(atlases[still.sheet].frames[still.f],c.id);assert.ok(atlases[l.sleep[0]].frames[l.sleep[1]+3])}
- for(const s of stages){assert.equal(s.floors[0].x,0);assert.equal(s.floors[0].y,0);assert.ok(s.blast.x>s.floors[0].r+4);assert.ok(s.respawn>Math.max(...s.floors.map(f=>f.y))+1)}
+ for(const s of stages){assert.equal(s.floors[0].x,0);assert.equal(s.floors[0].y,0);assert.ok(s.open||s.blast.x>s.floors[0].r+4);assert.ok(s.respawn>Math.max(...s.floors.map(f=>f.y))+1)}
  assert.equal(new Set([...roster,...stages].map(x=>x.id)).size,roster.length+stages.length)
 })
 test('Nathan\'s speech sleeps the rival, stores the hardest hit and releases it on waking',()=>{
  const m=cast('nathan','sam'),[p,q]=m.players;step(m,ticks(ultSteps.speech))
  assert.equal(q.locked,speechTicks);p.x=q.x-1.4
  step(m,1,{x:1,hit:true},{x:1});step(m,30,{},{x:1})
- assert.ok(q.damage>0);assert.equal(q.x,2.55);assert.equal(q.stun,0);assert.equal(p.meter,0)
+ assert.ok(q.damage>0);assert.equal(q.x,3.4);assert.equal(q.stun,0);assert.equal(p.meter,0)
  while(q.locked)step(m)
  assert.ok(q.stun>0);assert.ok(q.vx>5)
 })
@@ -335,7 +399,7 @@ test('Owen bounces inside the log, shrugs off hits and then lands',()=>{
  assert.equal(p.damage,0);assert.ok(hits>0);step(m,80);assert.equal(p.stocks,3);assert.ok(p.ground)
 })
 test('footballs fly from range, melee comes out up close, and a firewall sends the ball back',()=>{
- let m=pair('jovin','sam'),[p,q]=m.players;step(m,1,{hit:true});assert.equal(p.move,'throw');step(m,40);assert.equal(q.damage,7)
+ let m=pair('jovin','sam'),[p,q]=m.players;step(m,1,{hit:true});assert.equal(p.move,'throw');step(m,40);assert.equal(q.damage,roster.find(c=>c.id==='jovin').moves.throw.hits[0].dmg)
  m=pair('jovin','sam');[p,q]=m.players;p.x=-.6;q.x=.6;step(m,1,{hit:true});assert.equal(p.move,'jab1')
  m=pair('jovin','nathan');[p,q]=m.players;step(m,1,{hit:true});step(m,8);step(m,1,{},{down:true,special:true});assert.equal(q.defense,firewallTicks-0);step(m,60)
  assert.equal(q.damage,0);assert.ok(p.damage>0)
@@ -357,7 +421,7 @@ function pad(index,down=[],axes=[0,0,0,0],more={}){return {index,id:ds5,mapping:
 test('a pad joins on a press, not by lying there, and the join press does nothing else',()=>{
  const c=new Controllers();assert.deepEqual(c.poll([pad(0)]),[]);assert.deepEqual(c.poll([null,pad(1,[7])]),[]);c.poll([pad(0),pad(1,[7])])
  assert.equal(c.kind(0),undefined)
- const e=c.poll([pad(0,[0]),pad(1,[7])]);assert.equal(e[0].kind,'join');assert.equal(e[0].name,'PS5 pad');assert.equal(c.input(0).jump,false)
+ const e=c.poll([pad(0,[0]),pad(1,[7])]);assert.equal(e[0].kind,'join');assert.equal(e[0].name,'PS5 controller');assert.equal(c.input(0).jump,false)
  c.poll([pad(0)]);c.poll([pad(0,[0])]);assert.equal(c.input(0).jump,true);c.poll([pad(0,[0])]);assert.equal(c.input(0).jump,false)
 })
 const join=(...n)=>{const c=new Controllers();c.poll(n.map(i=>pad(i)));for(const i of n){c.poll(n.map(j=>pad(j,i===j?[0]:[])));c.poll(n.map(j=>pad(j)))}return c}

@@ -143,7 +143,7 @@ export function drawVictory(canvas:HTMLCanvasElement,m:Match,t:number){
  onto(c,()=>{
   at(c,0,0);c.clearRect(0,0,1600,900);c.imageSmoothingQuality='high'
   // The map they fought on, washed in the winner's colours.
-  const theme=w?lookOf(w).theme:{main:'#8f7bff',light:'#e6e0ff',deep:'#2b1f6e'},im=picture(m.stage.art);if(im.complete&&im.naturalWidth)c.drawImage(im,-60,-34,1720,968)
+  const theme=w?lookOf(w).theme:{main:'#8f7bff',light:'#e6e0ff',deep:'#2b1f6e'},im=picture('map-'+m.stage.id);if(im.complete&&im.naturalWidth)c.drawImage(im,-60,-34,1720,968)
   const g=c.createLinearGradient(0,0,500,900);g.addColorStop(0,theme.main);g.addColorStop(1,theme.deep);c.globalAlpha=.74;c.fillStyle=g;c.fillRect(0,0,1600,900)
   at(c,430,520);c.globalAlpha=.2;c.fillStyle='#fff';for(let i=0;i<18;i++){const a=i*tau/18+t*.1;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*1500,Math.sin(a)*1500);c.lineTo(Math.cos(a+.16)*1500,Math.sin(a+.16)*1500);c.fill()}
   at(c,0,0);const f=c.createLinearGradient(0,floor-90,0,900);f.addColorStop(0,theme.deep+'00');f.addColorStop(1,theme.deep);c.fillStyle=f;c.fillRect(0,floor-90,1600,200)

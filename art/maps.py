@@ -542,15 +542,20 @@ def gas():
     s.box(36, 104, 468, 116, ['#4a4560', '#211d30'], 40, 12); [s.line([(70+i*36, 118), (58+i*36, 206)], 7, '#17131f') for i in range(12)]; s.oval(270, 108, 226, 24, ['#5d5876', '#37324a'], 10); s.oval(270, 106, 120, 11, '#c9cede', 7); s.save(f'{OUT}/lift-gas.webp')
 
 # ------------------------------------------------------------------ McNeill House, a double
-HEART = [(math.sin(a)**3*1.05, -(13*math.cos(a)-5*math.cos(2*a)-2*math.cos(3*a)-math.cos(4*a))/16) for a in [i*math.pi/24 for i in range(48)]]
-STAR = [(math.sin(i*math.pi/5)*(1.1 if i % 2 == 0 else .48), -math.cos(i*math.pi/5)*(1.1 if i % 2 == 0 else .48)) for i in range(10)]
-def pennant(s, x, y, w, h, turn, felt, trim, shape):
-    """A felt pennant with cut-out shapes that shrink toward the tip."""
+def pennant(s, x, y, w, h, turn, felt, trim, word):
+    """A felt pennant with tall cut-out letters that shrink toward the tip."""
     s.c.save(); s.c.translate(x, y); s.c.rotate(turn); s.shade([(8, -h/2+12), (8, h/2+12), (w+8, 12)], a=.22)
     for q, a in ((-.34, -9), (-.2, 11), (.16, -9), (.3, 11)): s.poly([(2, h*q-7), (2, h*q+7), (-h*.3, h*q+7+a), (-h*.33, h*q-7+a)], [tone(trim, .1), tone(trim, -.1)], 5)
     s.poly([(0, -h/2), (0, h/2), (w, 0)], [tone(felt, .08), tone(felt, -.1)], 8); s.poly([(-2, -h/2-3), (-2, h/2+3), (17, h/2-3), (17, -h/2+3)], [tone(trim, .1), tone(trim, -.08)], 6)
-    for q, k in ((.2, .25), (.43, .175), (.6, .115)):
-        for d, col in ((3, tone(trim, -.42)), (0, trim)): s.poly([(w*q+d+a*h*k, d+b*h*k) for a, b in shape], col, 0)
+    s.c.select_font_face('Liberation Sans', 0, 1); s.c.set_font_size(100); wide = [s.c.text_extents(ch)[4]/100 for ch in word]
+    def lay(squeeze):                                                                   # letters as tall as the felt allows, narrow enough to fit
+        q, out = 30, []
+        for ch, k in zip(word, wide): size = h*1.02*(1-(q+k*h*squeeze*.4)/w); out.append((ch, q+k*size*squeeze/2, size)); q += k*size*squeeze+5*(1-q/w)+1
+        return q, out
+    squeeze = next(k/100 for k in range(110, 30, -1) if lay(k/100)[0] < w*.8)
+    for i, (ch, cx, size) in enumerate(lay(squeeze)[1]):
+        s.c.save(); s.c.translate(cx, size*.36); s.c.rotate((-.03, .025, -.015, .03)[i % 4]); s.c.scale(squeeze, 1)
+        s.text(ch, 4, 3, size, tone(trim, -.45), w=0); s.text(ch, 0, 0, size, trim, trim, .03); s.c.restore()
     s.c.restore()
 def mcneill():
     s = scene(61); s.box(0, 0, W, 640, ['#f3ead6', '#e9dcc2', '#dccbad'], 0, 0)
@@ -570,16 +575,18 @@ def mcneill():
     # radiator
     s.box(610, 520, 380, 92, ['#fffaf0', '#cfc3ae'], 8, 6, colour='#7a6552'); [s.line([(634+i*30, 530), (634+i*30, 602)], 5, '#b9aa92') for i in range(12)]
     # one side: warm, pink, photos everywhere
-    pennant(s, 128, 322, 356, 150, -.07, '#f5a3a3', '#f3dfb4', HEART)
-    s.c.save(); s.c.translate(34, 14); s.c.scale(.82, .82); s.box(60, 60, 380, 230, ['#ffd3cf', '#ffb3a9'], 10, 6); s.oval(250, 176, 62, 62, '#fff1c9', 5); s.oval(276, 160, 50, 50, '#ffc4b9', 0); [s.line([(250+math.cos(a)*78, 176+math.sin(a)*78), (250+math.cos(a)*98, 176+math.sin(a)*98)], 6, '#fff1c9') for a in [i*math.pi/7 for i in range(14)]]
+    pennant(s, 88, 146, 410, 176, .05, '#f0989b', '#f6e3b8', 'BRIDGET')
+    s.c.save(); s.c.translate(66, 226); s.c.scale(.66, .66); s.box(60, 60, 380, 230, ['#ffd3cf', '#ffb3a9'], 10, 6); s.oval(250, 176, 62, 62, '#fff1c9', 5); s.oval(276, 160, 50, 50, '#ffc4b9', 0); [s.line([(250+math.cos(a)*78, 176+math.sin(a)*78), (250+math.cos(a)*98, 176+math.sin(a)*98)], 6, '#fff1c9') for a in [i*math.pi/7 for i in range(14)]]
     for a, b in ((100, 96), (396, 120), (112, 252), (392, 244)): s.poly([(a, b-13), (a+4, b-4), (a+13, b), (a+4, b+4), (a, b+13), (a-4, b+4), (a-13, b), (a-4, b-4)], '#fff1c9', 0)
     s.c.restore()
     s.curve((30, 412), (160, 450), (330, 450), (480, 410), 3)
     for i, c in enumerate(('#8fd0ff', '#ffcf6b', '#9be0a6', '#ff9cc4', '#c9b0ff', '#ffb38a')): k = (i+.6)/6.2; bx, by = 40+430*k, 412+150*k*(1-k); s.box(bx-22, by+4, 44, 52, '#fff', 2, 4); s.box(bx-17, by+9, 34, 32, [c, tone(c, -.2)], 0, 0); s.oval(bx-6, by+28, 6, 7, tone(c, -.5), 0); s.oval(bx+8, by+28, 6, 7, tone(c, -.5), 0); s.box(bx-4, by-2, 8, 12, '#d99a57', 2, 3)
     # the other side: green, sporty, one record on repeat
+    s.c.save(); s.c.translate(300, 206); s.c.scale(.74, .74)
     s.box(1130, 70, 150, 200, ['#2f6f63', '#1d4a45'], 4, 6); s.oval(1205, 150, 52, 52, '#15131f', 5); [s.oval(1205, 150, q, q, None, 2, colour='#4a4560') for q in (42, 33)]; s.oval(1205, 150, 17, 17, '#ffb14a', 3); s.line([(1160, 236), (1250, 236)], 6, '#fff1c9'); s.line([(1178, 250), (1232, 250)], 4, '#fff1c9')
     s.box(1300, 60, 130, 166, ['#ffe08a', '#f2a23c'], 4, 6); s.poly([(1312, 212), (1365, 110), (1418, 212)], ['#5aa58f', '#2f6f63'], 5); s.poly([(1347, 146), (1365, 110), (1383, 146), (1374, 152), (1365, 143), (1356, 152)], '#fff', 3); s.oval(1398, 92, 14, 14, '#ff6a4d', 4)
-    pennant(s, 1124, 356, 352, 142, .06, '#8fa676', '#dfe6c2', STAR)
+    s.c.restore()
+    pennant(s, 1116, 140, 372, 172, -.04, '#7f9a66', '#e3ebc8', 'AILSA')
     # the door, with a whiteboard
     s.box(1466, 150, 150, 460, ['#a8703f', '#7a4b28'], 4, 9); s.box(1490, 190, 110, 128, '#fff', 4, 6); [s.oval(1545+math.cos(a)*15, 236+math.sin(a)*15, 9, 9, '#ff9fb4', 3) for a in [i*math.pi*.4 for i in range(5)]]; s.oval(1545, 236, 7, 7, '#ffd23c', 3); s.curve((1545, 252), (1540, 266), (1552, 276), (1545, 290), 4, '#2f9a57'); s.line([(1504, 302), (1586, 302)], 4, '#2350b8'); s.oval(1486, 420, 10, 10, '#e9c15a', 5)
     # laminate floor

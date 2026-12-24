@@ -670,7 +670,7 @@ def shawarma():
     # an ordinary little plaza: flat roof, beige stucco, sign band
     s.box(-20, 176, 1640, 440, ['#d9bd9a', '#c2a07c'], 0, 6); s.box(-30, 160, 1660, 26, ['#8a6a58', '#5f4640'], 0, 6); s.speckle(0, 190, W, 180, ['#e6cdac', '#b8966f'], 260, 1, 3)
     for x in (300, 1300): s.box(x-14, 186, 28, 430, ['#b08a68', '#8a6650'], 0, 5)
-    s.box(0, 236, 272, 88, ['#4a6f8a', '#2f4a62'], 6, 6); s.text('LAUNDROMAT', 136, 292, 34, '#dff1ff', w=0); s.box(1318, 226, 310, 104, ['#ffd23c', '#f0a32a'], 8, 7); s.oval(1366, 278, 33, 33, ['#7a4fd0', '#4c2f96'], 6); s.text('$1', 1366, 292, 37, '#ffffff', w=0); s.text('BUCK STOPS', 1512, 272, 32, '#4c2f96', w=0); s.text('HERE', 1512, 308, 32, '#4c2f96', w=0, spread=4)
+    s.box(0, 236, 272, 88, ['#4a6f8a', '#2f4a62'], 6, 6); s.text('LAUNDROMAT', 136, 292, 34, '#dff1ff', w=0); s.box(1318, 226, 310, 104, ['#ffd23c', '#f0a32a'], 8, 7); s.oval(1366, 278, 33, 33, ['#3fa04a', '#1f6b33'], 6); s.text('$1', 1366, 292, 37, '#ffffff', w=0); s.text('BUCK STOPS', 1512, 272, 32, '#1f6b33', w=0); s.text('HERE', 1512, 308, 32, '#1f6b33', w=0, spread=4)
     for x0 in (26, 1350):
         s.box(x0, 356, 226, 232, ['#3a3f66', '#22243f'], 2, 6); s.line([(x0+113, 356), (x0+113, 588)], 6)
     for i in range(3): s.oval(66+i*74, 520, 29, 29, ['#eef1f5', '#a9b1c4'], 5); s.oval(66+i*74, 520, 18, 18, ['#7fb4d8', '#3f6f9a'], 4)
@@ -739,7 +739,7 @@ def shawarma():
     x, y = X(7.4), Y(3.5)                                                               # the plaza sign
     for d in (-1, 1): s.box(x+d*150-13, y+20, 26, Y(.05)-y-20, ['#a98a72', '#6e5344'], 4, 9)
     s.box(x-186, y+6, 372, 214, ['#fff6e4', '#e4d2b4'], 8, 10)
-    for i, (w, c, k) in enumerate((('SHAWARMA BIG BOSS', '#2a2126', '#ffffff'), ('LAUNDROMAT', '#3f6f9a', '#ffffff'), ('BUCK STOPS HERE', '#e09a20', '#ffffff'), ('PARKING: GOOD LUCK', '#fffdf4', '#c0392f'))): s.box(x-174, y+18+i*50, 348, 44, [tone(c, .08), tone(c, -.12)] if i < 3 else c, 4, 5); s.text(w, x, y+49+i*50, 27, k, w=0)
+    for i, (w, c, k) in enumerate((('SHAWARMA BIG BOSS', '#2a2126', '#ffffff'), ('LAUNDROMAT', '#3f6f9a', '#ffffff'), ('BUCK STOPS HERE', '#2f8a3f', '#ffe45c'), ('PARKING: GOOD LUCK', '#fffdf4', '#c0392f'))): s.box(x-174, y+18+i*50, 348, 44, [tone(c, .08), tone(c, -.12)] if i < 3 else c, 4, 5); s.text(w, x, y+49+i*50, 27, k, w=0)
     s.box(x-198, y-12, 396, 24, ['#d9b38c', '#8a6650'], 9, 9)
     slab(s, 10, '#6e5c78', '#d9c8b8', '#6e4c50', kerb='#c4232b')
     for i in range(-5, 6): s.poly([(X(i*1.75)-4, Y(.15)), (X(i*1.72)+4, Y(.15)), (X(i*1.72)+7, Y(-.02)), (X(i*1.72)-7, Y(-.02))], '#fff0c4', 0)

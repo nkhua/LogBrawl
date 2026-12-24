@@ -40,10 +40,19 @@ Special changes with the direction you hold: nothing for the fighter's own speci
 | Hogarth | Bass drop | Shoves away everyone around him |
 | IP | Tidal wave | Rolls along the floor through everyone |
 | Sriracha | Hot sauce | Four quick squirts. Down + special is the firewall |
-| Tank | Chocolate milk | An arc that soaks and slows, and leaves a puddle. Down + special drinks it to heal 14% |
-| Jov1in | Spiral | A fast, flat football |
+| Tank | Jug toss | Soaks, slows and leaves a puddle. Hold it to throw further. See below |
+| Jov1n0 | Spiral | A fast, flat football |
 | Efam | Rescue ring | Comes back, and can hit both ways |
 | Ricky | Dumbbell | Short range, heavy, bounces once |
+
+Tank has the first full set of four, all from the same jug. The others get theirs one at a time.
+
+| Tank | Special | |
+|---|---|---|
+| Neutral | Jug toss | Hold to throw further and harder |
+| Side | One rep max | Runs in, picks someone up, does a rep with them and throws them the way you hold |
+| Up | Milk geyser | Rides the jet up. It hits whoever is underneath and leaves a puddle |
+| Down | Chug | Heals 14%, and his next hit is 30% stronger. Any hit interrupts it |
 
 To pair a PS5 controller, hold **Create** and the **PS button** together until the light bar flashes, then pick it in the computer's Bluetooth settings. Use Chrome or Edge. Four is the most a browser can see. If one drops out the match pauses, and it takes its seat back when it reconnects.
 
@@ -54,8 +63,8 @@ To pair a PS5 controller, hold **Create** and the **PS button** together until t
 | Hogarth | `sam` | All-rounder with long kicks |
 | IP | `ip` | Slow on the ground, fast in the air, hits hard |
 | Sriracha | `nathan` | Light and floaty, best recovery, Down + special is a firewall |
-| Tank | `owen` | Slowest and heaviest. Light hits can't stop his side attack |
-| Jov1in | `jovin` | Fastest, three jumps, light in both directions |
+| Tank | `owen` | Slowest and heaviest. Light hits can't stop his side attack, and every special comes out of a milk jug |
+| Jov1n0 | `jovin` | Fastest, three jumps, light in both directions |
 | Efam | `ethan` | Longest reach, slow to swing |
 | Ricky | `ricky` | Average reach, strong up close, a little heavier than most |
 
@@ -104,7 +113,7 @@ The yellow meter fills from dealing and taking damage, slower the more people ar
 |---|---|
 | Heartbreaker (Hogarth) | Everyone in front, up to 9 units |
 | Valedictorian (Sriracha) | Everyone within 7 units, both sides, falls asleep |
-| Friend Zone (Jov1in) | The nearest person in front, up to 7 units |
+| Friend Zone (Jov1n0) | The nearest person in front, up to 7 units |
 | Seven Hours in Bed (Efam) | The nearest person in front, up to 7 units |
 | Seeing Red (Ricky) | Everyone within 5.6 units, both sides, eight punches each and a slam |
 | Cookie Monster (IP) | Powers him up for 20 seconds. Press again up close to swallow someone |

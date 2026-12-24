@@ -35,11 +35,11 @@ try{
 
  // Menus by keyboard alone
  const shows=id=>page.waitForSelector(id+':not([hidden])')
- assert.deepEqual(await page.locator('#home button').allTextContents(),['Play!','⚙'])
+ assert.deepEqual(await page.locator('#home button').evaluateAll(l=>l.map(b=>b.textContent.trim()||b.getAttribute('aria-label'))),['Play','⚙'])
  await page.click('#options');await shows('#modal.help');await wait(500);await shot('controls');await page.click('#tunes');assert.match(await page.textContent('#tunes'),/off/);await page.click('#tunes')
  // How to play: every page, every fighter, on whichever device you like
  await page.click('#learn');await shows('#guide');assert.match(await page.textContent('#gbody'),/Attack.*Ultimate/s);await shot('guide-keys');await k.press('KeyD');await wait(80);assert.match(await page.textContent('#gbody'),/Create.*Options/s);await shot('guide-ps5')
- await k.press('KeyS');for(const n of ['IP','Sriracha','Tank','Jov1in','Efam','Ricky','Hogarth']){await k.press('KeyD');await wait(60);assert.match(await page.textContent('.hero h2'),new RegExp(n))}await wait(400);await shot('guide-moves');await k.press('KeyS');await wait(80);assert.match(await page.textContent('#gbody'),/Follow-ups.*PS5 controller/s);await shot('guide-combos')
+ await k.press('KeyS');for(const n of ['IP','Sriracha','Tank','Jov1n0','Efam','Ricky','Hogarth']){await k.press('KeyD');await wait(60);assert.match(await page.textContent('.hero h2'),new RegExp(n))}await wait(400);await shot('guide-moves');await k.press('KeyS');await wait(80);assert.match(await page.textContent('#gbody'),/Follow-ups.*PS5 controller/s);await shot('guide-combos')
  await k.press('Escape');assert.equal(await page.isVisible('#guide'),false);assert.ok(await page.isVisible('#modal'));await page.click('#resume');pass('one Play button, everything else behind the cog, and a full guide')
  // Two people on one keyboard. F starts, so that half of the keyboard is Player 1.
  const card=(i,q)=>page.locator('#slot'+i+' '+q).textContent(),cards=()=>page.evaluate(()=>[...document.querySelectorAll('.card')].map(c=>['human','cpu','off'].find(k=>c.classList.contains(k))))
@@ -145,7 +145,7 @@ try{
  await page.evaluate(()=>{pads[0].on=false});await shows('#modal.pause');assert.match(await page.textContent('#toast'),/P1.*disconnected/);await wait(500);await shot('pads-lost')
  await page.evaluate(()=>{pads[0].on=true});await wait(150);assert.match(await page.textContent('#toast'),/reconnected/);await press(0,9);assert.equal(await page.isVisible('#modal'),false);await press(1,9);assert.ok(await page.isVisible('#modal'));await wait(500);await press(1,1);assert.equal(await page.isVisible('#modal'),false);pass('unplug, reconnect, Options pauses and resumes')
  // Every new ultimate, by pressing R1
- for(const [first,second,name] of [['nathan','sam','Sriracha'],['owen','ip','Tank'],['jovin','ethan','Jov1in'],['ethan','jovin','Efam'],['ricky','owen','Ricky']]){
+ for(const [first,second,name] of [['nathan','sam','Sriracha'],['owen','ip','Tank'],['jovin','ethan','Jov1n0'],['ethan','jovin','Efam'],['ricky','owen','Ricky']]){
   await page.evaluate(([a,b])=>{window.prime=m=>{m.players.forEach((p,i)=>Object.assign(p,{id:i?b:a,x:i?2.4:-2.4,y:0,vx:0,vy:0,meter:i?0:100,damage:20,stun:0,move:'',guard:0,locked:0,lockKind:'',bounce:0,stocks:3,respawn:0,hang:0,climb:0,dodge:0,defense:0,ground:true,taunt:0}));m.freeze=0;m.balls=[]}},[first,second])
   await wait(150);await press(0,5);await page.waitForSelector('#arena[data-ultimate="'+name+'"]');await wait(480);await shot('ult-'+name+'-1')
   await until(()=>window.match.ultLength-window.match.ultimate>118||!window.match.ultimate);await shot('ult-'+name+'-2');await page.waitForSelector('#arena[data-ultimate=""]',{timeout:20000});await wait(350);await shot('ult-'+name+'-3')

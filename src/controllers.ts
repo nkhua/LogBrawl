@@ -127,7 +127,7 @@ export class Controllers{
   const on=layouts[chosen],pad=Number(this.held(i,'right'))-Number(this.held(i,'left')),flicked=s.flick===9,aim=s.flick>0
   // A light tilt walks, a full push runs.
   return {x:aim?s.cx:pad||s.x*(s.tilt<.62?.55:1),up:this.held(i,'up')||s.y<0||aim&&s.cy<0,down:this.held(i,'down')||s.y>0||aim&&s.cy>0,
-   hold:on.attack.some(b=>this.held(i,b))||!!s.cx,jump:this.pressed(i,...on.jump),hit:this.pressed(i,...on.attack)||flicked,special:this.pressed(i,...on.special),
+   hold:on.attack.some(b=>this.held(i,b))||!!s.cx,holdSpecial:on.special.some(b=>this.held(i,b)),jump:this.pressed(i,...on.jump),hit:this.pressed(i,...on.attack)||flicked,special:this.pressed(i,...on.special),
    ult:this.pressed(i,...on.ult),dodge:this.pressed(i,...on.dodge),taunt:this.pressed(i,...on.taunt)}
  }
  // Menu direction from the d-pad or stick, repeating while held.

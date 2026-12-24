@@ -55,7 +55,9 @@ const base16:Clips={...ip,throw:lob(13,36),
 const slam:Clip={pivot:1.1,keys:[[0,2,0,.95,1.05,0,0,0,.05],[5,1,-.2,1.16,.78,0,0,0,.35],[9,1,-.1,1.2,.74,0,0,0,.38],[10,1,0,.94,1.14,0,0,0,0],[26,1,0,1,1.06,0,0,0,0],[27,1,0,1.3,.66,0,0,0,0],[38,0,0,1,1,0,0,0,0]]}
 const clips:Record<string,Clips>={sam,ip,
  nathan:{...base16,throw:{smearY:1.75,keys:[[0,8,-.05,1,1,-.06,0,-.04,0],[6,10,-.08,.98,1.02,-.08,0,-.1,0],[7,10,.03,1.05,.98,.04,.12,.05,0],[11,10,-.02,1,1,0,0,-.02,0],[15,10,.03,1.05,.98,.04,.12,.05,0],[20,10,0,1,1,0,0,0,0],[33,0,0,1,1,0,0,0,0]]},jab1:{...ip.jab1,smearY:1.8},jab2:{...ip.jab2,smearY:1.8},jab3:{...ip.jab3,smearY:1.8},heavy:{...ip.heavy,smearY:1.8}},
- owen:{...base16,dair:slam,jab1:{smearY:1.75,keys:[[0,8,-.1,.95,1.04,-.1,0,-.08,0],[4,10,.04,1.06,.97,.08,.2,.1,0],[9,11,.02,1,1,0,0,.05,0],[19,0,0,1,1,0,0,0,0]]},
+ owen:{...base16,dair:slam,
+  up:{pivot:1.2,keys:[[0,1,0,1.2,.7,0,0,0,0],[3,15,0,.84,1.2,0,0,0,.08],[8,15,.05,.95,1.05,0,0,0,.04],[14,15,-.05,.95,1.05,0,0,0,.04],[20,15,0,1,1,0,0,0,0],[25,3,0,1,1,0,0,0,0],[34,3,0,1,1,0,0,0,0]]},
+  jab1:{smearY:1.75,keys:[[0,8,-.1,.95,1.04,-.1,0,-.08,0],[4,10,.04,1.06,.97,.08,.2,.1,0],[9,11,.02,1,1,0,0,.05,0],[19,0,0,1,1,0,0,0,0]]},
   nair:{pivot:1.2,keys:[[0,1,0,1.1,.86,0,0,0,0],[5,3,.1,1.16,.96,0,0,0,.05],[17,3,-.08,1.1,.98,0,0,0,0],[23,3,0,1,1,0,0,0,0],[30,3,0,1,1,0,0,0,0]]}},
  jovin:{...base16,
   jab1:{pivot:0,smearY:1.1,keys:[[0,1,-.05,1.05,.92,0,0,0,0],[3,1,-.08,1.06,.9,0,0,-.05,0],[4,2,.1,1.08,.98,.1,.2,.14,.02],[9,2,.03,1,1,0,0,.06,0],[14,0,0,1,1,0,0,0,0]]},
@@ -84,8 +86,14 @@ export function poseFor(p:Fighter,clock=0):Pose{
   if(p.tumble)return {...base,f:14,pivot:1.2,rot:-p.stun*.24}
   return {...base,f:14,pivot:1,rot:-.32*ease(0,10,p.stun),bend:-.12*ease(0,8,p.stun)}
  }
+ // Flat on his back over Tank's head, kicking.
+ if(p.carried)return {...base,f:14,pivot:1.2,rot:-.95+.09*s(clock*21)}
+ if(p.lift){
+  const t=44-p.lift,up=ease(0,10,t),rep=t>16&&t<32?s((t-16)/16*Math.PI):0,shake=s(clock*60)*(1-rep)*.006
+  return {...base,f:t<4?1:15,rot:shake+.16*ease(38,44,t),sx:1.02+.12*rep,sy:.92+.08*up-.2*rep}
+ }
  if(p.chug){
-  // Head back, one hand on the carton, bobbing with every swallow.
+  // Head back, one hand on the jug, bobbing with every swallow.
   const t=62-p.chug,back=ease(0,9,t)*ease(0,7,p.chug),gulp=s(t*.62)
   return {...base,f:11,rot:-.13*back,bend:-.16*back,sy:1+.02*gulp*back,sx:1-.015*gulp*back}
  }

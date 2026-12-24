@@ -4,7 +4,7 @@ import {stageOf,type Stage} from './stages.ts'
 import {think,newBrain,type Level} from './ai.ts'
 
 // Taps are single-tick presses. up, down and hold are levels.
-export type Input={x:number,up?:boolean,down?:boolean,hold?:boolean,jump?:boolean,hit?:boolean,special?:boolean,ult?:boolean,dodge?:boolean,taunt?:boolean}
+export type Input={x:number,up?:boolean,down?:boolean,hold?:boolean,jump?:boolean,hit?:boolean,special?:boolean,holdSpecial?:boolean,ult?:boolean,dodge?:boolean,taunt?:boolean}
 const tapKeys=['jump','hit','special','ult','dodge'] as const
 type Tap=typeof tapKeys[number]
 
@@ -18,8 +18,10 @@ export const reach:Partial<Record<Ult,{x:number,y:number,ahead:boolean}>>={
  crowd:{x:9,y:2.3,ahead:true},speech:{x:7,y:4.6,ahead:false},friend:{x:7,y:2.6,ahead:true},bed:{x:7,y:2.6,ahead:true},rage:{x:5.6,y:3,ahead:false}}
 // Ricky's ultimate, in steps: when he snaps, when each punch lands, and when he comes down on everyone.
 export const snapAt=84,blowsAt=[96,103,110,117,124,131,138,145]
-// Tank's other use for the milk: how long a carton takes, what it is worth and how long until the next.
-export const chugTicks=62,chugHeal=14,chugWait=780
+// Tank's other use for the milk: how long a jug takes, what it is worth and how long until the next.
+export const chugTicks=62,chugHeal=14,chugWait=780,pumpTicks=600,pumpUp=1.3
+// His side special: how long someone is up there, and the tick he finishes the rep.
+export const liftTicks=44,repAt=16
 export const speechTicks=240,slapTicks=190,bounceTicks=480,firewallTicks=48
 // One bit per move, to remember what a string has already used.
 const order:MoveId[]=['jab1','jab2','jab3','heavy','low','nair','uair','dair','dash','up','throw'],bit=(id:MoveId)=>1<<order.indexOf(id)
@@ -53,19 +55,19 @@ export function fighter(id:string,spot:number,n=0,slot=n){
  move:'' as MoveId|'',t:0,beat:0,charge:0,connected:0,landed:0,string:0,lunge:0,linked:false,recovered:false,
  dodge:0,dodgeX:0,dodgeWait:0,airDodged:false,respawn:0,fresh:false,
  inhale:0,inhaleWait:0,ate:false,belly:0,sucked:0,eaten:0,cookie:0,bites:0,
- locked:0,lockKind:'' as ''|'speech'|'slap',storedX:0,storedY:0,bounce:0,bounceWait:0,defense:0,defenseWait:0,shotWait:0,slow:0,swam:false,chug:0,chugWait:0,taunt:0,
+ locked:0,lockKind:'' as ''|'speech'|'slap',storedX:0,storedY:0,bounce:0,bounceWait:0,defense:0,defenseWait:0,shotWait:0,slow:0,swam:false,chug:0,chugWait:0,pumped:0,lift:0,load:-1,carried:0,taunt:0,
  combo:0,comboTime:0,dealt:0,kos:0,falls:0,down:false,
  buf:{jump:0,hit:0,special:0,ult:0,dodge:0} as Record<Tap,number>}
 }
 export type Fighter=ReturnType<typeof fighter>
 // hit has a bit for everyone it has already caught.
-export type Ball={owner:number,kind:ShotKind|'puddle',x:number,y:number,vx:number,vy:number,life:number,age:number,spin:number,hit:number,bounced:boolean}
+export type Ball={owner:number,kind:ShotKind|'puddle',x:number,y:number,vx:number,vy:number,life:number,age:number,spin:number,hit:number,bounced:boolean,power?:number}
 // who is the fighter it happened to, other whoever caused it.
 export type Event={kind:string,x:number,y:number,who:number,power?:number,angle?:number,dir?:number,dmg?:number,lethal?:boolean,move?:string,other?:number}
 const sign=Math.sign,abs=Math.abs
 const toward=(v:number,to:number,by:number)=>v<to?Math.min(to,v+by):Math.max(to,v-by)
 export type Setup={fighters?:string[],slots?:number[],stage?:string,seed?:number}
-export const safe=(p:Fighter)=>!p.stocks||!!p.eaten||!!p.guard||!!p.respawn||!!p.climb||p.dodge>5&&p.dodge<=21
+export const safe=(p:Fighter)=>!p.stocks||!!p.eaten||!!p.guard||!!p.respawn||!!p.climb||!!p.carried||p.dodge>5&&p.dodge<=21
 
 export class Match{
  players:Fighter[]
@@ -135,6 +137,10 @@ export class Match{
   if(p.bounce||p.defense){this.emit('shield',p);return false}
   // Hit someone with his mouth full and the meal gets away.
   if(p.belly)this.spit(p)
+  if(p.lift)this.putDown(p)
+  p.carried=0
+  // Full of milk: this one counts for more.
+  if(a.pumped&&!a.bounce){scale*=pumpUp;a.pumped=0;this.emit('pumped',a,{x:p.x,y:p.y+1.3})}
   p.by=a.n;p.byTime=420
   // Sleepers take less per hit, since they can't do anything about it.
   // Long strings fade, in damage and in how long they hold.
@@ -215,7 +221,7 @@ export class Match{
   for(const p of order)p.sucked=0
   for(const p of order)if(!p.stop)this.suck(p)
   // Collect every connecting hit first, then apply, so same-tick trades hurt both sides.
-  const landed:[Fighter,Fighter,Hit,number][]=[]
+  const landed:[Fighter,Fighter,Hit,number][]=[],grabs:[Fighter,Fighter][]=[]
   for(const p of this.alive){
    if(!p.move||p.move==='throw'||p.stop)continue
    const size=p.buff?1.2:1
@@ -229,11 +235,13 @@ export class Match{
      // A firewall or a bouncing Owen shrugs it off and shoves you back.
      if(q.defense||q.bounce){p.vx=-p.dir*7;this.gain(q,5);this.emit('shield',q);this.halt(4,p,q);return}
      p.landed=p.t;p.string|=bit(p.move as MoveId)
+     if(kit(p).grab&&p.move==='dash'&&!q.locked&&!q.cookie&&!q.respawn){grabs.push([p,q]);return}
      landed.push([q,p,h,1+p.charge/90])}
    })
   }
   const lean=this.players.map((_,i)=>inputs[i].x),was=landed.map(([,a])=>a.move)
   landed.forEach(([q,p,h,scale],n)=>{p.move=was[n];this.launch(q,p,h,lean[q.n],scale)})
+  for(const [p,q] of grabs)if(!p.stun&&!p.carried&&!p.lift&&!q.carried&&!q.stun)this.pickUp(p,q);else if(!p.stun&&!p.carried&&!p.lift)this.launch(q,p,moveOf(p).hits[0],0)
   // Whoever got hit loses their own swing, even in a trade.
   for(const [q] of landed)if(q.stun||q.locked)q.move=''
   this.fly()
@@ -248,7 +256,8 @@ export class Match{
   for(const p of this.alive){
    if(!p.down&&p.y<ground){p.down=true;this.emit(this.stage.water?'splash':'crash',p)}
    if(p.y>ground+.5)p.down=false
-   if(p.eaten||!this.isOut(p.x,p.y,p.stun>0))continue
+   if(p.eaten||p.carried||!this.isOut(p.x,p.y,p.stun>0))continue
+   if(p.lift)this.putDown(p)
    // The KO goes to whoever touched him last. In a duel there is only one suspect.
    const q=this.players.length===2?this.players[1-p.n]:p.byTime?this.players[p.by]:undefined,stocks=p.stocks-1
    this.emit('ko',p,{x:Math.max(-blast.x,Math.min(blast.x,p.x)),y:Math.max(blast.bottom,Math.min(blast.top,p.y)),other:q?.n})
@@ -268,7 +277,7 @@ export class Match{
  inReach(p:Fighter,x=0):[number,Fighter[]]{
   const ult=kit(p).ult,area=reach[ult]
   if(!area)return [p.dir,[]]
-  const open=this.foes(p).filter(q=>!q.respawn&&!q.eaten&&(ult==='speech'||!q.guard&&!q.defense&&!q.bounce&&!q.locked)&&abs(q.x-p.x)<=area.x&&abs(q.y-p.y)<=area.y)
+  const open=this.foes(p).filter(q=>!q.respawn&&!q.eaten&&(ult==='speech'&&!q.carried||!q.guard&&!q.carried&&!q.defense&&!q.bounce&&!q.locked)&&abs(q.x-p.x)<=area.x&&abs(q.y-p.y)<=area.y)
    .sort((a,b)=>abs(a.x-p.x)-abs(b.x-p.x))
   if(!area.ahead)return [sign((open[0]?.x??p.x)-p.x)||p.dir,open]
   for(const dir of x?[sign(x)]:[p.dir,-p.dir]){const ahead=open.filter(q=>(q.x-p.x)*dir>-.5);if(ahead.length)return [dir,ahead]}
@@ -277,7 +286,7 @@ export class Match{
  private tryUltimate(p:Fighter,k:Input){
   // While the cookie power lasts, the same button inhales instead.
   if(k.ult&&(p.buff?p.ate||p.inhaleWait:p.meter<100))this.emit('deny',p)
-  if(!p.buf.ult||p.meter<100||p.stun||p.hang||p.climb||p.buff||p.move||p.dodge||p.respawn||p.cookie||p.eaten||p.locked||p.bounce||p.defense)return false
+  if(!p.buf.ult||p.meter<100||p.carried||p.lift||p.stun||p.hang||p.climb||p.buff||p.move||p.dodge||p.respawn||p.cookie||p.eaten||p.locked||p.bounce||p.defense)return false
   const ult=kit(p).ult,[dir,caught]=this.inReach(p,k.x),area=reach[ult]
   // Out of range: nothing is spent, and the reach flashes up so the next try lands.
   if(area&&!caught.length){if(k.ult)this.emit('deny',p,{move:'reach'});return false}
@@ -350,6 +359,8 @@ export class Match{
  }
  private lock(p:Fighter,ticks:number,kind:'speech'|'slap'){
   if(p.belly)this.spit(p)
+  if(p.lift)this.putDown(p)
+  p.carried=0
   p.locked=ticks;p.lockKind=kind;p.move='';p.storedX=p.storedY=0
   p.t=p.charge=p.stun=p.hang=p.climb=p.dodge=p.taunt=p.inhale=p.chug=p.teeter=p.vx=p.vy=0;p.tumble=false
   this.emit(kind==='speech'?'sleep':'stunned',p)
@@ -417,7 +428,7 @@ export class Match{
     // A firewall sends it straight back.
     if(q.defense&&b.kind!=='bass'){b.owner=q.n;b.hit=0;b.vx*=-1.15;b.vy=Math.max(b.vy,shot.fall?4:0);b.life=Math.max(b.life,30);b.age=0;this.emit('shield',q);return true}
     const face=b.kind==='bass'?sign(q.x-a.x)||1:sign(b.vx)||a.dir
-    if(this.launch(q,a,kit(this.throwerOf(b.kind)).moves.throw.hits[0],0,1,face)&&shot.slow)q.slow=shot.slow
+    if(this.launch(q,a,kit(this.throwerOf(b.kind)).moves.throw.hits[0],0,b.power??1,face)&&shot.slow)q.slow=shot.slow
     if(b.kind==='milk')this.emit('splat',q,{x:b.x,y:b.y,power:1})
     if(!shot.through)return false
    }
@@ -446,6 +457,30 @@ export class Match{
   this.halt(9,p,q);this.emit('gulp',p,{other:q.n})
   return
   }
+ }
+ // Tank's side special. He has hold of someone: up they go, one rep, and away.
+ private pickUp(p:Fighter,q:Fighter){
+  if(q.belly)this.spit(q)
+  if(q.lift)this.putDown(q)
+  p.lift=liftTicks;p.load=q.n;p.t=23;p.vx=0;q.carried=liftTicks+4;q.damage=Math.min(999,q.damage+3);p.dealt+=3
+  q.move='';q.t=q.charge=q.stun=q.dodge=q.hang=q.climb=q.taunt=q.chug=q.inhale=q.teeter=q.vx=q.vy=0;q.tumble=false;q.ground=false;q.by=p.n;q.byTime=420
+  this.halt(6,p,q);this.emit('grabbed',p,{other:q.n,dmg:3})
+ }
+ private putDown(p:Fighter){
+  const q=this.players[p.load];p.lift=0;p.load=-1;p.move=''
+  if(!q?.carried)return
+  q.carried=0;q.ground=false;q.vy=4;q.vx=-p.dir*2;q.jumps=Math.max(1,q.jumps);q.recovered=false;q.guard=12
+ }
+ private press(p:Fighter,k:Input){
+  const q=this.players[p.load],t=liftTicks- --p.lift,up=Math.min(1,t/11),dip=t>repAt&&t<repAt+16?Math.sin((t-repAt)/16*Math.PI)*.55:0
+  p.vx*=.7;p.vy=Math.max(p.vy,-2.4)
+  if(k.x)p.dir=sign(k.x)
+  Object.assign(q,{x:p.x,y:p.y+.3+1.75*up-dip,dir:p.dir,vx:0,vy:0})
+  if(t===repAt+15)this.emit('rep',p)
+  if(p.lift)return
+  const h=moveOf(p).hits[0];p.load=-1;q.carried=0;q.x=p.x+p.dir*.5
+  // Thrown straight ahead, whichever side of him they were on.
+  this.launch(q,p,{...h,radial:false},0);p.landed=p.t
  }
  // Let the meal go early, whole and a little shaken.
  private spit(p:Fighter){
@@ -493,6 +528,7 @@ export class Match{
   const own=kit(p)
   if(p.ground)return p.linked?'dash':k.down&&(own.firewall||own.chug)?'down':k.x?'dash':'throw'
   const lost=p.linked||k.up||!!k.x||abs(p.x)>this.edge||p.y<-.1
+  if(!lost&&k.down&&own.chug)return 'down'
   return !lost?'throw':p.recovered?'dash':'up'
  }
  private choose(p:Fighter,k:Input,q:Fighter){
@@ -545,7 +581,7 @@ export class Match{
   if(!p.move)return
   const m=moveOf(p)
   // Holding attack on a heavy winds it up for more damage.
-  if(m.charge===p.t&&k.hold&&p.charge<54){
+  if(m.charge===p.t&&(p.move==='throw'?k.holdSpecial:k.hold)&&p.charge<54){
    p.charge++
    if(p.charge===54)this.emit('charged',p)
    return
@@ -553,12 +589,14 @@ export class Match{
   p.t++
   // Attacks step into the target rather than sliding there.
   if(p.ground&&p.move!=='throw'&&p.move!=='dash'&&p.t===m.hits[0].from-1)p.lunge=p.dir*(p.move==='heavy'?6.5:p.move==='low'?3:3.4)
-  if(p.move==='up'&&p.t===3){p.vy=kit(p).rise;p.ground=false;this.emit('rise',p)}
+  if(p.move==='up'&&p.t===3){p.vy=kit(p).rise;p.ground=false;this.emit('rise',p);if(kit(p).geyser)this.spill(p)}
+  if(p.move==='up'&&kit(p).geyser&&p.t>3&&p.t<=17)p.vy=kit(p).geyser!
   if(p.move==='dair'&&p.t===kit(p).spike)p.vy=Math.min(p.vy,-13)
   if(p.move==='heavy'&&p.t===m.hits[0].from-1)this.emit('release',p,{power:p.charge})
   const shot=kit(p).shot,since=p.t-m.hits[0].from
   if(p.move==='throw'&&since>=0&&since%(shot.every??1)===0&&since/(shot.every??1)<(shot.many??1)){
-   this.balls.push({owner:p.n,kind:shot.kind,x:p.x+p.dir*shot.x,y:p.y+shot.y,vx:p.dir*shot.vx,vy:shot.vy,life:shot.life,age:0,spin:0,hit:0,bounced:false})
+   const wound=p.charge/54
+   this.balls.push({owner:p.n,kind:shot.kind,power:1+wound*.6,x:p.x+p.dir*shot.x,y:p.y+shot.y,vx:p.dir*shot.vx*(1+wound*.75),vy:shot.vy*(1+wound*.12),life:shot.life,age:0,spin:0,hit:0,bounced:false})
    p.shotWait=shot.wait;this.emit('throw',p,{move:shot.kind})
   }
   if(m.next&&p.buf.hit&&p.t>=m.cancel!){
@@ -566,6 +604,11 @@ export class Match{
    p.buf.hit=0;this.start(p,m.next);return
   }
   if(p.t>=m.len){p.move='';p.t=p.charge=0}
+ }
+ // Whatever floor is close below gets a puddle.
+ private spill(p:Fighter){
+  const y=Math.max(...this.floors.filter(([x,r,y])=>abs(p.x-x)<=r&&p.y>=y-.01&&p.y-y<3.5).map(f=>f[2]))
+  if(y>-99)this.balls.push({owner:p.n,kind:'puddle',x:p.x,y,vx:0,vy:0,life:170,age:0,spin:0,hit:0,bounced:false})
  }
  private waitToRespawn(p:Fighter,k:Input){
   p.respawn--;p.vx=p.vy=0;p.ground=false
@@ -577,11 +620,13 @@ export class Match{
  }
  move(p:Fighter,k:Input,q=this.players[p.foe]){
   if(p.landing)p.landing--
-  for(const key of ['guard','regrab','byTime','buff','comboTime','dodgeWait','defenseWait','shotWait','slow','chugWait','taunt'] as const)if(p[key])p[key]--
+  for(const key of ['guard','regrab','byTime','buff','comboTime','dodgeWait','defenseWait','shotWait','slow','chugWait','pumped','taunt'] as const)if(p[key])p[key]--
   for(const key of tapKeys)if(p.buf[key])p.buf[key]--
   if(!p.comboTime)p.combo=p.string=0
   if(p.inhaleWait)p.inhaleWait--
   if(p.eaten)return
+  // In somebody's hands. He moves you, and the count is only there in case he can't.
+  if(p.carried){if(!this.players.some(o=>o.lift&&o.load===p.n)&&--p.carried<=0)p.carried=0;return}
   if(p.locked){this.slumber(p,k);return}
   if(p.bounce){this.ricochet(p,k);return}
   if(p.respawn){this.waitToRespawn(p,k);return}
@@ -618,7 +663,9 @@ export class Match{
   }else if(p.chug){
    // Wide open until the last drop.
    p.vx*=.6
-   if(!--p.chug){p.chugWait=chugWait;p.damage=Math.max(0,p.damage-chugHeal);this.emit('gulped',p,{dmg:chugHeal})}
+   if(!--p.chug){p.chugWait=chugWait;p.pumped=pumpTicks;p.damage=Math.max(0,p.damage-chugHeal);this.emit('gulped',p,{dmg:chugHeal})}
+  }else if(p.lift){
+   this.press(p,k)
   }else if(p.inhale){
    p.inhale--;p.vx=toward(p.vx,k.x*1.6,.8);if(!p.ground)p.vy=Math.max(p.vy,-2)
    if(!p.inhale)p.inhaleWait=100

@@ -913,6 +913,16 @@ def pennant(s, x, y, w, h, turn, felt, trim, word):
         s.c.save(); s.c.translate(cx, size*.36); s.c.rotate((-.03, .025, -.015, .03)[i % 4]); s.c.scale(squeeze, 1)
         s.text(ch, 4, 3, size, tone(trim, -.45), w=0); s.text(ch, 0, 0, size, trim, trim, .03); s.c.restore()
     s.c.restore()
+def napper(s, x, y, turn, hair, shine, deep, freckles=False):
+    """Someone asleep on her side: just a head, the blanket does the rest."""
+    s.c.save(); s.c.translate(x, y); s.c.rotate(math.radians(turn)); s.c.scale(.92, .92)
+    s.blob([(-38, -20), (-20, -46), (12, -48), (38, -26), (46, 12), (44, 48), (30, 62), (14, 50), (-18, 50), (-34, 58), (-46, 40), (-44, 8)], [hair, deep], 7)          # long hair behind
+    s.oval(0, 6, 31, 32, ['#ffe0c4', '#f3b48c'], 6)
+    s.blob([(-34, 6), (-36, -20), (-16, -42), (14, -42), (35, -20), (34, 6), (24, -10), (8, -20), (-8, -14), (-24, -8)], [shine, hair], 6); s.curve((-20, -28), (-8, -36), (6, -36), (18, -30), 4.5, shine); s.curve((-26, -14), (-16, -26), (-4, -28), (4, -26), 3.5, deep)
+    for d in (-1, 1): s.curve((d*13-8, 8), (d*13-4, 14), (d*13+4, 14), (d*13+8, 8), 4.5); s.line([(d*13+d*7, 10), (d*13+d*11, 7)], 3); s.oval(d*20, 20, 6, 4, (1, .45, .42, .5), 0)
+    if freckles: [s.oval(a, b, 1.5, 1.5, '#c9764a', 0) for a, b in ((-15, 19), (-9, 21), (9, 21), (15, 19), (-3, 17), (4, 17))]
+    s.curve((-6, 26), (-2, 30), (3, 30), (7, 26), 3.5); s.c.restore()
+
 def mcneill():
     s = scene(61); s.box(0, 0, W, 640, ['#f3ead6', '#e9dcc2', '#dccbad'], 0, 0)
     for j in range(13):                                                                 # painted block walls, like every residence
@@ -964,14 +974,19 @@ def mcneill():
         # loft bed: a mattress on four posts, with a desk underneath
         for a in (-226, 226): s.box(x+a-13, y-62, 26, Y(.05)-y+62, ['#dba668', '#9a6232'], 6, 9)
         s.box(x-226, y+44, 452, 40, ['#dba668', '#9a6232'], 5, 9); s.box(x-216, y+4, 432, 46, ['#ffffff', '#d9d3e4'], 12, 8)
-        if k:
-            s.box(x+118, y-26, 98, 42, ['#ffffff', '#e2dcee'], 16, 7); s.stamp(f'{HERE}/sleep-originals.png', (717, 900, 1084, 1092), x-62, y-128, .71)
-            s.blob([(x-216, y+14), (x-206, y-34), (x-150, y-62), (x-60, y-104), (x+18, y-112), (x+56, y-84), (x+66, y-30), (x+70, y+20), (x-80, y+30)], [tone(blanket, .1), blanket], 8); s.curve((x-150, y-30), (x-100, y-58), (x-40, y-70), (x+10, y-66), 5, dark); s.curve((x-120, y-6), (x-60, y-26), (x-20, y-30), (x+34, y-26), 5, dark); s.curve((x+22, y-108), (x+52, y-82), (x+62, y-40), (x+66, y+2), 9, trim)
+        def cover(peak, end, top, up=0):                                                # a blanket over somebody, feet on the left
+            s.blob([(x-216, y+14), (x-206, y-34-up*.4), (x-150, y-62-up), (peak-78, y-top+8), (peak, y-top), (end-10, y-top+28), (end, y-30-up*.5), (end+4, y+20), (x-80, y+30)], [tone(blanket, .1), blanket], 8)
+            s.curve((x-150, y-30-up), (x-100, y-58-up), (peak-58, y-top+42), (peak-8, y-top+46), 5, dark); s.curve((x-120, y-6-up), (x-60, y-26-up), (peak-38, y-top+82), (peak+16, y-top+86), 5, dark); s.curve((peak+4, y-top+4), (end-14, y-top+30), (end-4, y-40-up*.5), (end, y+2), 9, trim)
+        if not k:                                                                       # Nathan, head on her pillow, out cold. This bed is the other way round
+            s.c.save(); s.c.translate(2*x, 0); s.c.scale(-1, 1)
+            s.box(x+118, y-26, 98, 42, ['#ffffff', '#e2dcee'], 16, 7); s.stamp(f'{HERE}/sleep-originals.png', (717, 900, 1084, 1092), x-62, y-128, .71); cover(x+18, x+66, 112); s.c.restore()
+        else:                                                                           # two friends who took the other one
+            s.box(x+66, y-62, 128, 46, ['#ffffff', '#e2dcee'], 18, 7); napper(s, x+92, y-104, 58, '#e2672c', '#ff9d58', '#a63c14', freckles=True); cover(x-24, x+50, 134, 16)
+            s.box(x+118, y-26, 98, 42, ['#ffffff', '#e2dcee'], 16, 7); napper(s, x+160, y-42, 74, '#c79a56', '#ecca8b', '#8a6330'); cover(x+62, x+122, 86, -6)
         s.box(x-(120 if d < 0 else 216), y-6, 336, 74, [blanket, dark], 14, 8)
         if k: [s.line([(x-196+i*44, y+2), (x-196+i*44, y+60)], 7, tone(blanket, -.35)) for i in range(7)]; [s.line([(x-208, y+16+i*22), (x+112, y+16+i*22)], 5, trim) for i in range(2)]
         else: [s.oval(x-96+i*44, y+20+(i % 2)*22, 9, 9, trim, 3) for i in range(7)]
-        if not k: s.box(x+d*170-46, y-8, 92, 30, ['#ffffff', '#e2dcee'], 14, 7)
-        s.line([(x-200, y-5), (x+200, y-5)], 5, tone(blanket, .4))
+        s.line([(x-(104 if d < 0 else 200), y-1), (x+(200 if d < 0 else 104), y-1)], 5, tone(blanket, .4))
         for i in range(10): bx = x-200+i*44; s.glow(bx, y+94, 34, trim, .6); s.oval(bx, y+94, 5, 7, trim, 3)
         s.line([(x-212, y+86), (x+212, y+86)], 3)
         # desk, lamp, laptop, chair

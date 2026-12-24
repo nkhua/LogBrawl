@@ -73,12 +73,14 @@ export const nathan=vary(ip,{
  dash:{name:'Shoulder rush',dmg:11,x:.6,y:1.1,w:.95,h:.8},up:{name:'Drone lift',dmg:6,from:3,to:15,y:2.6},
  throw:{name:'Hot sauce',len:33,from:7,to:7,dmg:3,base:2.6,grow:1.1,angle:26}})
 // Slow, heavy palms.
-export const owen=tune(vary(ip,{
+const tank=tune(vary(ip,{
  jab1:{name:'Palm',len:19,y:1.6,x:1.15,dmg:5},jab2:{name:'Double palm',len:23,y:1.7,x:1.25,w:.8,dmg:6},jab3:{name:'Discharge',len:35,from:8,to:11,y:1.6,x:1.25,dmg:9,grow:9.5},
  heavy:{name:'Crash cart',len:46,charge:12,from:15,to:18,x:1.35,y:1.6,w:1.05,dmg:18,grow:15.5},
  low:{name:'Leg day',len:30,from:5,to:10,x:1.05,y:.6,w:1.3,dmg:10,base:13.4},nair:{name:'Body slam',from:6,to:18,x:0,y:1.1,w:1.2,h:.85,dmg:10},
  uair:{name:'Overhead press',dmg:11,from:6,to:12},dair:{name:'Glute drop',len:38,dmg:14,grow:10,w:.9},
- dash:{name:'Linebacker',dmg:12,x:.6,y:1.1,w:1,h:.85},up:{name:'Box jump',dmg:10},throw:{name:'Chocolate milk',len:36,from:13,to:13,dmg:10,base:7,grow:5,angle:50}}),{reach:.96,dmg:1.12,kick:1.02})
+ dash:{name:'One rep max',dmg:9,x:.6,y:1.1,w:1,h:.85,base:10,grow:7,angle:46},up:{name:'Milk geyser',len:34,dmg:9,to:20},throw:{name:'Jug toss',len:36,charge:8,from:13,to:13,dmg:10,base:7,grow:5,angle:50}}),{reach:.96,dmg:1.12,kick:1.02})
+// The jet he rides up on also hits whoever is under it.
+export const owen:Set={...tank,up:{...tank.up,hits:[...tank.up.hits,{from:4,to:20,x:0,y:-1.3,w:.75,h:1.3,dmg:5,base:8,grow:3,angle:18,radial:true}]}}
 // Fastest feet. Throws from range, tackles up close.
 export const jovin:Set=tune(vary(sam,{
  jab1:{name:'Knee',dmg:3,x:.8,y:1.2},jab2:{name:'Stiff arm',dmg:4,x:1.15,y:1.05,w:.85,h:.6},jab3:{name:'Shoulder pop',dmg:7,x:1.1,y:1.1,h:.7},

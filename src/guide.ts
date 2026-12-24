@@ -74,15 +74,16 @@ function keyboard(){
 const cards:[MoveId,string,string][]=[['throw','special','Only he has it'],['jab1','attack attack attack','Quick string'],['heavy','>+attack…','Knocks people out'],['low','v+attack','Pops them up'],['dash','>+special','Starts combos'],
  ['nair','air+attack','Safe and quick'],['uair','air+^+attack','Juggles above you'],['dair','air+v+attack','Spikes them down'],['up','air+^+special','Gets you back']]
 const extra:Record<string,[string,string]>={nathan:['v+special','Firewall. Blocks everything and sends shots back.'],
- ip:['ult','While he is huge, press it again to swallow someone.'],owen:['v+special','Drinks the milk instead. Heals 14%, if nobody hits him.']}
+ ip:['ult','While he is huge, press it again to swallow someone.']}
 function moves(){
  const c=roster[who],area=reach[c.ult],set=c.moves
  return '<div id="who">'+roster.map((r,i)=>'<button data-i="'+i+'"'+(i===who?' class="on"':'')+'><i style="'+headStyle(r.id)+'"></i><b>'+r.name+'</b></button>').join('')+'</div><div class="sheet" style="--tone:'+lookOf(c).panel+'"><div class="hero"><canvas width="520" height="640"></canvas><h2>'+c.name+'</h2><p>'+c.trait+'</p><dl>'
   +Object.entries(c.bars).map(([k,v])=>'<dt>'+k+'</dt><dd><s style="width:'+v*20+'%"></s></dd>').join('')+'</dl>'
-  +(extra[c.id]?'<p class="extra">'+chips(extra[c.id][0])+extra[c.id][1]+'</p>':'')+'</div><div class="moves">'
+  +(c.specials?.down?'<p class="extra">'+chips('v+special')+c.specials.down+'</p>':'')+(extra[c.id]?'<p class="extra">'+chips(extra[c.id][0])+extra[c.id][1]+'</p>':'')+'</div><div class="moves">'
   +cards.map(([id,press,note])=>{
    const m=set[id],own=id==='throw',string=id==='jab1',dmg=own?m.hits[0].dmg*(c.shot.many??1):string?set.jab1.hits[0].dmg+set.jab2.hits[0].dmg+set.jab3.hits[0].dmg:m.hits[0].dmg
-   return '<div class="move'+(own?' own':'')+'"><canvas width="'+(own?330:250)+'" height="190" data-move="'+(string?'jab3':id)+'"></canvas><h3>'+(string?m.name+', '+set.jab2.name.toLowerCase()+', '+set.jab3.name.toLowerCase():m.name)+'</h3><p>'+(own?c.shot.info:note)+' · '+dmg+'%</p>'+chips(press)+'</div>'
+   const does=c.specials?.[id as 'throw']
+   return '<div class="move'+(own?' own':does?' sp':'')+'"><canvas width="'+(own?330:250)+'" height="190" data-move="'+(string?'jab3':id)+'"></canvas><h3>'+(string?m.name+', '+set.jab2.name.toLowerCase()+', '+set.jab3.name.toLowerCase():m.name)+'</h3><p>'+(does??(own?c.shot.info:note))+' · '+dmg+'%</p>'+chips(id==='throw'&&m.charge?'special…':press)+'</div>'
   }).join('')+'<div class="move ult"><canvas width="330" height="190" data-move="ult"></canvas><div><h3>'+c.ultName+'</h3><p>'+c.ultInfo+'</p><p><em>'+(area?'Reaches '+Math.round(area.x/2.7)+' body lengths '+(area.ahead?'in front':'on both sides'):'Works anywhere')+'</em></p>'+chips('ult')+'</div></div></div></div>'
 }
 // Draw a fighter mid-move, exactly as the game poses him when it connects.
@@ -102,7 +103,7 @@ function pose(canvas:HTMLCanvasElement,id:string,move:string){
 
 // ---- Combos and tips
 const strings:[string,string,string][]=[['attack attack v+attack jump air+attack','The one to learn','Two jabs, pop them up, jump after them, hit again.'],
- ['>+special jump air+attack','Off a dash','A dash that lands lifts them. Go up too.'],
+ ['>+special jump air+attack','Off a dash','A dash that lands lifts them. Go up too. (Tank throws them instead.)'],
  ['v+attack jump air+^+attack air+^+special','Straight up','Keep them over your head, finish with your recovery.'],
  ['attack attack >+attack','The finisher','Past 90%, end the string with a side attack.']]
 function tips(){

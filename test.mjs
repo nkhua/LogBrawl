@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks,chugTicks,chugHeal,reach} from './src/game.ts'
+import {Match as Bout,rage,rageFrom,rageFull,rageDamage,ultSteps,ultPace,outroTicks,matchTicks,speechTicks,slapTicks,bounceTicks,firewallTicks,chugTicks,chugHeal,liftTicks,reach} from './src/game.ts'
 import {roster,hops} from './src/characters.ts'
 import {stages} from './src/stages.ts'
 import {looks,atlases} from './src/looks.ts'
@@ -297,7 +297,8 @@ test('every combo in the guide is a real one, for everyone, on light and heavy t
   const at=id+' on '+foe+' at '+percent
   // Tank's legs are too short to keep the long one going once a light target is hurt.
   if(id!=='owen'||percent<40)assert.equal(string(id,foe,percent,['jab1','jab2','low','jump','nair']),'jab1>jab2>low>nair',at)
-  assert.equal(string(id,foe,percent,['dash','jump','nair']),'dash>nair',at)
+  // Tank's is a throw, so it ends the string.
+  if(id!=='owen')assert.equal(string(id,foe,percent,['dash','jump','nair']),'dash>nair',at)
   assert.equal(string(id,foe,percent,['low','jump','uair','up']),'low>uair>up',at)
   assert.equal(string(id,foe,percent,['jab1','jab2','heavy']),'jab1>jab2>heavy',at)
  }
@@ -424,6 +425,30 @@ test('chocolate milk slows whoever it soaks, puddles where it lands, and heals T
  m=pair('owen','sam');[p,q]=m.players;p.damage=40;step(m,1,{down:true,special:true});assert.equal(p.chug,chugTicks);step(m,chugTicks);assert.equal(p.damage,40-chugHeal);step(m,1,{down:true,special:true});assert.equal(p.chug,0)
  // Hit him mid-carton and he gets nothing.
  m=pair('owen','sam');[p,q]=m.players;p.damage=40;p.x=-.6;q.x=.6;step(m,1,{down:true,special:true},{hit:true});step(m,20);assert.equal(p.chug,0);assert.ok(p.damage>40)
+})
+test('Tank holds the jug to throw it further and harder',()=>{
+ const go=hold=>{const m=pair('owen','sam'),[p,q]=m.players;p.x=-9;q.x=9;p.dir=1;step(m,1,{special:true,holdSpecial:true});let far=-99;for(let i=0;i<170;i++){step(m,1,{holdSpecial:i<hold});for(const b of m.balls)if(b.kind==='milk')far=Math.max(far,b.x)}return far+9}
+ assert.ok(go(100)>go(0)*1.5,go(100)+' vs '+go(0))
+})
+test('Tank picks someone up, does a rep and throws them the way he holds',()=>{
+ for(const way of [1,-1]){
+  const m=pair('owen','sam'),[p,q]=m.players;p.x=-.7;q.x=.7;step(m,1,{x:1,special:true});let n=0;while(!p.lift&&n<40){step(m);n++}
+  assert.ok(p.lift);assert.equal(q.damage,3);step(m,30,{x:way},{hit:true,x:1});assert.ok(q.carried&&q.y>p.y+1);assert.equal(q.move,'');step(m,40,{x:way});assert.ok(!q.carried&&!p.lift);assert.ok(q.damage>10);assert.ok(Math.sign(q.x-p.x)===way)
+ }
+ // Hit him and he drops whoever he has. Nobody is ever left hanging.
+ const m=brawl(['owen','sam','ip']);line(m,0,1,-1.2);all(m,1,0,{x:1,special:true});let n=0;while(!m.players[0].lift&&n<40){all(m,1);n++}
+ const [p,q,r]=m.players;assert.equal(p.load,1);m.launch(p,r,sam.heavy.hits[0]);assert.equal(p.lift,0);assert.equal(q.carried,0);const was=q.damage;all(m,60);assert.equal(q.damage,was)
+ // Not even if he falls off the map holding them.
+ const f=pair('owen','sam'),[a,b]=f.players;a.x=-.7;b.x=.7;step(f,1,{x:1,special:true});n=0;while(!a.lift&&n<40){step(f);n++}f.freeze=a.stop=0;a.y=f.stage.blast.bottom-.05;step(f,1);assert.equal(a.stocks,2);assert.equal(b.carried,0);assert.equal(b.stocks,3)
+})
+test('the geyser climbs, hits whoever is under it and leaves a puddle',()=>{
+ const m=pair('owen','sam'),[p,q]=m.players;airborne(p,0,2,1);q.x=.3;step(m,1,{up:true,special:true});let top=0;for(let i=0;i<50;i++){step(m,1,{up:true});top=Math.max(top,p.y)}
+ assert.ok(top>5.5&&top<8.5,'top '+top);assert.equal(q.damage,roster.find(c=>c.id==='owen').moves.up.hits[1].dmg);assert.ok(m.balls.some(b=>b.kind==='puddle'))
+})
+test('a finished jug makes the next hit land harder, once',()=>{
+ const deal=chug=>{const m=pair('owen','sam'),[p,q]=m.players;p.x=-8;q.x=8;p.damage=0;if(chug){step(m,1,{down:true,special:true});step(m,chugTicks+2);assert.ok(p.pumped>0)}
+  const out=[];for(let i=0;i<2;i++){q.damage=0;p.comboTime=p.combo=0;p.move='heavy';p.damage=0;m.launch(q,p,sam.heavy.hits[0]);out.push(q.damage)}return out}
+ const [a,b]=deal(true),[c]=deal(false);assert.ok(a>c*1.2);assert.equal(b,c)
 })
 test('the rescue ring comes back, and can hit both ways',()=>{
  const m=pair('ethan','sam'),[p,q]=m.players;p.x=-6;q.x=8;p.dir=1;step(m,1,{special:true});let far=-99,caught=false;for(let i=0;i<120;i++){step(m);for(const b of m.balls)far=Math.max(far,b.x);caught||=m.events.some(e=>e.kind==='catch')}

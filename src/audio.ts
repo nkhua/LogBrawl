@@ -85,7 +85,10 @@ export function play(events:Event[],match:Match){
    case 'dodge':hiss(700,3200,.2,.26,2);break
    case 'grab':tone(300,190,.09,.24,'square');break
    case 'bounce':tone(150,45,.22,.55);break
-   case 'rise':wet(p)?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
+   case 'grabbed':hiss(900,300,.12,.5);tone(150,80,.14,.5);break
+   case 'rep':tone(120,300,.2,.5);hiss(400,1500,.18,.3);break
+   case 'pumped':tone(80,300,.3,.8,'sawtooth');[392,494,659].forEach((n,i)=>tone(n,n*1.01,.16,.2,'square',i*.04));break
+   case 'rise':kit(p).geyser?(hiss(300,1600,.5,.7,.8),tone(120,340,.4,.3)):wet(p)?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
    case 'slam':splash(.9);tone(120,38,.3,.6);break
    case 'splash':splash(.9);break
    case 'crash':tone(110,34,.35,.7);hiss(900,140,.4,.6,.6,'lowpass');hiss(3200,700,.12,.3);break

@@ -29,7 +29,10 @@ export type Character={
  stride:number         // run cycle speed
  slam?:boolean         // falling attack shakes the floor on landing
  firewall?:boolean     // down + special raises a shield
- chug?:boolean         // down + special drinks his shot instead, and heals
+ chug?:boolean         // down + special drinks his shot instead: heals, and the next hit lands harder
+ grab?:boolean         // side special picks up whoever it reaches and throws them
+ geyser?:number        // up special is a steady climb at this speed, instead of one leap
+ specials?:Partial<Record<'throw'|'dash'|'up'|'down',string>> // what each one does, for the guide
  shot:Shot
  style:'water'|'spark' // look of trails and hits
  ult:Ult,ultName:string,ultInfo:string
@@ -53,12 +56,13 @@ export const roster:Character[]=[
   style:'spark',ult:'speech',ultName:'Valedictorian',ultInfo:'A speech so long that everyone in earshot falls asleep.',bars:{power:3,speed:3,reach:3,weight:2},moves:nathan,
   shot:{kind:'sauce',info:'Four quick squirts at close range.',x:1.05,y:1.7,vx:14,vy:2.4,fall:17,life:17,r:[.32,.4],wait:52,many:4,every:4}},
  // Slowest, heaviest, hits hardest, and jabs don't stop his wind-up.
- {id:'owen',name:'Tank',title:'Never skips leg day',trait:'Armoured side attack, runs on chocolate milk',
+ {id:'owen',name:'Tank',title:'Never skips leg day',trait:'Slow, huge, and runs on chocolate milk',
   speed:4.3,grip:.6,air:4.4,dash:9.4,jump:14.2,rise:15.6,gravity:31,haste:.86,weight:.89,armour:10,spike:10,stride:3.3,slam:true,
-  style:'spark',ult:'bounce',ultName:'Glute Overload',ultInfo:'Bounces around the whole map. Nothing can hurt him until it wears off.',bars:{power:5,speed:1,reach:2,weight:5},moves:owen,chug:true,
+  style:'spark',ult:'bounce',ultName:'Glute Overload',ultInfo:'Bounces around the whole map. Nothing can hurt him until it wears off.',bars:{power:5,speed:1,reach:2,weight:5},moves:owen,chug:true,grab:true,geyser:9.9,
+  specials:{throw:'Hold it to throw further and harder. Soaks, slows and leaves a puddle',dash:'Grabs, lifts and throws. Hold a way to aim it',up:'The jet hits whoever is under him',down:'Drinks the jug. Heals 14%, and his next hit is 30% stronger'},
   shot:{kind:'milk',info:'Lobbed in an arc. Whoever it soaks can barely walk, and it leaves a puddle.',x:.9,y:2.1,vx:8.8,vy:5.8,fall:25,life:120,r:[.42,.5],wait:75,slow:130}},
  // Three jumps and no patience. Rarely hurts, never stops.
- {id:'jovin',name:'Jov1in',title:'Just a really good friend',trait:'Three jumps and the fastest hands',
+ {id:'jovin',name:'Jov1n0',title:'Just a really good friend',trait:'Three jumps and the fastest hands',
   speed:8.4,grip:1.7,air:7.8,dash:13,jump:14.4,rise:15,gravity:29,jumps:3,haste:1.2,weight:1.12,spike:9,stride:2.9,
   style:'spark',ult:'friend',ultName:'Friend Zone',ultInfo:'His friend walks someone in front of him right off the map.',bars:{power:1,speed:5,reach:1,weight:1},moves:jovin,
   shot:{kind:'football',info:'Fast, flat and annoying.',x:1.05,y:1.8,vx:17,vy:0,fall:0,life:28,r:[.28,.2],wait:26}},

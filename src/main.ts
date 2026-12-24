@@ -143,11 +143,11 @@ const paint=(slot:number)=>'--c:'+seats[slot].main+';--d:'+seats[slot].deep
 function readOne(d:Device):Input{
  const s=seatOf(d);if(s>=0)return controllers.input(s)
  const [left,right,down,jump,hit,special,ult,dodge,taunt]=keys[d==='k0'?0:1]
- return {x:Number(held.has(right))-Number(held.has(left)),down:held.has(down),up:held.has(jump),hold:held.has(hit),jump:taps.has(jump),hit:taps.has(hit),special:taps.has(special),ult:taps.has(ult),dodge:taps.has(dodge),taunt:taps.has(taunt)}
+ return {x:Number(held.has(right))-Number(held.has(left)),down:held.has(down),up:held.has(jump),hold:held.has(hit),holdSpecial:held.has(special),jump:taps.has(jump),hit:taps.has(hit),special:taps.has(special),ult:taps.has(ult),dodge:taps.has(dodge),taunt:taps.has(taunt)}
 }
 function read(i:number):Input{
- const all=devicesOf(i).map(readOne),any=(k:'up'|'down'|'hold'|'jump'|'hit'|'special'|'ult'|'dodge'|'taunt')=>all.some(o=>o[k])
- return {x:all.find(o=>o.x)?.x??0,up:any('up'),down:any('down'),hold:any('hold'),jump:any('jump'),hit:any('hit'),special:any('special'),ult:any('ult'),dodge:any('dodge'),taunt:any('taunt')}
+ const all=devicesOf(i).map(readOne),any=(k:'up'|'down'|'hold'|'holdSpecial'|'jump'|'hit'|'special'|'ult'|'dodge'|'taunt')=>all.some(o=>o[k])
+ return {x:all.find(o=>o.x)?.x??0,up:any('up'),down:any('down'),hold:any('hold'),holdSpecial:any('holdSpecial'),jump:any('jump'),hit:any('hit'),special:any('special'),ult:any('ult'),dodge:any('dodge'),taunt:any('taunt')}
 }
 let toastTimer=0
 function toast(text:string){

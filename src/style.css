@@ -135,3 +135,4 @@ footer kbd,#mapkeys kbd{margin:0 .2cqw 0 .7cqw}
 .tip{display:grid;grid-template-columns:11.5cqw 1fr;gap:1cqw;align-items:center}.tip strong{font-size:1.75cqw;text-align:center;line-height:1.05}.tip h3{font-size:1.2cqw!important;margin-bottom:.15cqw!important}
 /* Drawn, not typed: every computer has a different idea of this font, and of how far apart L and A should be. */
 #play svg{display:block;height:4.3cqw;overflow:visible;fill:#1b1024;filter:drop-shadow(.1cqw .32cqw 0 #fff3a6)}#play path{transform:skewX(-9deg);fill-rule:evenodd}
+.move.sp{border-color:#c98a5c;background:linear-gradient(#5b2d15c9,#120d22c9)}

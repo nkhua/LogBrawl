@@ -14,7 +14,7 @@ export function onto(other:CanvasRenderingContext2D,paint:()=>void){const mine=c
 const tau=2*Math.PI,ink='#1b1024'
 for(const id in looks)if(looks[id].intro)picture(looks[id].intro!)
 for(const key in atlases)picture(atlases[key].file)
-let ground=-8,dust:[string,string]=['#fff','#888'],lake=false
+let ground=-8,floors:Match['floors']=[],dust:[string,string]=['#fff','#888'],lake=false
 const rnd=(a:number,b:number)=>a+Math.random()*(b-a)
 
 type Bit={kind:string,x:number,y:number,vx:number,vy:number,g:number,drag:number,life:number,max:number,size:number,color:string,rot:number,spin:number,text?:string,edge?:string}
@@ -49,7 +49,7 @@ function impact(x:number,n:number,power:number,size:number,max:number){
 }
 export function resetEffects(){bits=[]}
 export function burstEffects(events:Event[],match:Match){
- ground=match.stage.ground;dust=match.stage.dust;lake=!!match.stage.water
+ ground=match.stage.ground;floors=match.floors;dust=match.stage.dust;lake=!!match.stage.water
  const blast=match.stage.blast
  for(const e of events){
   const p=match.players[e.who],q=match.players[e.other??p.foe]
@@ -130,7 +130,11 @@ export function burstEffects(events:Event[],match:Match){
   if(e.kind==='grab')for(let i=0;i<5;i++)add('spark',Math.sign(e.x)*match.edge,-.1,{vx:rnd(-.12,.12),vy:rnd(0,.14),size:.07,color:'#fff',max:14})
   if(e.kind==='rage'){add('ring',e.x,e.y+1.3,{size:2.5,color:'#ff3b30',max:22});add('text',e.x,e.y+3.3,{text:'RAGE!',vy:.025,size:.95,color:'#ff5a3c',max:46});for(let i=0;i<14;i++){const a=i*tau/14;add('spark',e.x,e.y+1.3,{vx:Math.cos(a)*.26,vy:Math.sin(a)*.26,drag:.9,size:.1,color:i%2?'#ffb03a':'#ff3b30',max:20})}}
   if(e.kind==='bounce'){puffs(e.x,e.y,9,2.8,.42);add('ring',e.x,e.y+.05,{size:1.7,color:'#fff',max:16,edge:'flat'})}
-  if(e.kind==='rise'){
+  if(e.kind==='grabbed'){add('star',e.x+e.dir!*.6,e.y+1.4,{size:.9,color:theme(p).main,max:9});puffs(e.x,e.y,6,1.8,.3);add('text',e.x+e.dir!*.6,e.y+1.9,{text:String(e.dmg),vy:.055,size:.5,color:'#fff',max:30})}
+  if(e.kind==='rep'){add('ring',e.x,e.y+.05,{size:1.7,color:'#fff',max:14,edge:'flat'});add('text',e.x-e.dir!*1.5,e.y+2.3,{text:'1 REP!',vy:.03,size:.75,color:'#ffe16a',max:34});for(const s of [-1,1])for(let i=0;i<3;i++)add('drop',e.x+s*.5,e.y+2.1,{vx:s*rnd(.03,.12),vy:rnd(.04,.12),g:.01,size:rnd(.05,.09),color:'#9fe8ff',max:22})}
+  if(e.kind==='pumped'){add('star',e.x,e.y,{size:1.7,color:'#a8602f',max:12});add('ring',e.x,e.y,{size:2.6,color:'#ffe0bd',max:20});add('text',e.x,e.y+1.8,{text:'FULL OF MILK!',vy:.025,size:.62,color:'#ffdcb0',max:40});for(let i=0;i<18;i++){const a=rnd(0,tau),v=rnd(.1,.3);add('drop',e.x,e.y,{vx:Math.cos(a)*v,vy:Math.sin(a)*v+.05,g:.012,size:rnd(.07,.15),color:i%3?'#8a4a26':'#fff3dc',max:30})}}
+  if(e.kind==='rise'&&kit(p).geyser){add('ring',e.x,e.y,{size:1.7,color:'#c98a5c',max:16,edge:'flat'});for(let i=0;i<22;i++){const a=Math.PI/2+rnd(-1.4,1.4),v=rnd(.08,.28);add('drop',e.x,e.y+.1,{vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.012,size:rnd(.07,.16),color:i%3?'#8a4a26':'#fff3dc',max:30})}}
+  else if(e.kind==='rise'){
    if(wet(p)){spray(e.x,e.y,26,.34,sea,Math.PI/2,.5);add('column',e.x,e.y,{size:1,max:22})}
    else{add('ring',e.x,e.y,{size:1.5,color:'#ffd84a',max:16,edge:'flat'});puffs(e.x,e.y,6,1.8,.3)}
   }
@@ -165,7 +169,8 @@ export function stepEffects(match:Match){
   if(p.stun&&p.tumble)add('puff',p.x-p.vx*.055+rnd(-.2,.2),p.y+1.2-p.vy*.055+rnd(-.25,.25),{size:rnd(.16,.44),vx:rnd(-.012,.012),vy:rnd(-.004,.014),max:Math.round(rnd(14,30))})
   if(p.move==='dash'&&p.t>6&&p.t<22&&wet(p))spray(p.x-p.dir*.9,p.y+.5,2,.2,sea,p.dir>0?2.5:.65,.6)
   if(p.move==='dash'&&p.t>6&&p.t<22&&!wet(p)&&p.ground&&p.t%3===0)puffs(p.x-p.dir*.7,p.y,2,.6,.24)
-  if(p.move==='up'&&p.t>3&&p.t<14)wet(p)?spray(p.x,p.y,2,.12,sea,-Math.PI/2,.6):add('spark',p.x+rnd(-.5,.5),p.y+rnd(0,1),{vy:-.14,size:.08,color:'#ffd84a',max:16})
+  if(p.pumped&&match.time%7===0)add('drop',p.x+rnd(-.6,.6),p.y+rnd(.2,1.8),{vy:.04,g:-.001,size:rnd(.05,.09),color:match.time%2?'#c98a5c':'#fff3dc',max:26})
+  if(p.move==='up'&&p.t>3&&p.t<14&&!kit(p).geyser)wet(p)?spray(p.x,p.y,2,.12,sea,-Math.PI/2,.6):add('spark',p.x+rnd(-.5,.5),p.y+rnd(0,1),{vy:-.14,size:.08,color:'#ffd84a',max:16})
   if(p.charge&&p.charge<54&&p.charge%3===0){const a=rnd(0,tau);add('spark',p.x+Math.cos(a)*1.9,p.y+1.2+Math.sin(a)*1.9,{vx:-Math.cos(a)*.15,vy:-Math.sin(a)*.15,drag:.97,size:.07,color:theme(p).light,max:12})}
   if(p.buff&&match.time%9===0)add('drop',p.x+rnd(-.7,.7),p.y+rnd(.2,2),{vy:.05,g:-.001,size:.08,color:'#8df0ff',max:26})
  }
@@ -213,7 +218,7 @@ function paint(b:Bit){
   c.lineWidth=.045;c.strokeStyle=ink;c.stroke();c.fillStyle=b.color;c.fill()
  }else if(b.kind==='drop'){
   c.rotate(-Math.atan2(b.vy,b.vx));const r=b.size*(1-f*.6)
-  blob(0,0,r*(1+Math.hypot(b.vx,b.vy)*4),r*.8);c.lineWidth=.035;c.strokeStyle='#0b4f9e';c.stroke();c.fillStyle=b.color;c.fill()
+  blob(0,0,r*(1+Math.hypot(b.vx,b.vy)*4),r*.8);c.lineWidth=.035;c.strokeStyle=['#8a4a26','#c98a5c','#fff3dc'].includes(b.color)?'#3a1c10':'#0b4f9e';c.stroke();c.fillStyle=b.color;c.fill()
  }else if(b.kind==='ring'){
   const r=b.size*(.25+.95*(1-(1-f)**3));blob(0,0,r,b.edge?r*.2:r)
   c.lineWidth=.3*(1-f)*Math.min(1.4,b.size*.6);c.strokeStyle=b.color;c.stroke()
@@ -313,12 +318,20 @@ function attached(p:Fighter,t:number){
  c.globalAlpha=1
  if(p.chug){
   const f=chugTicks-p.chug,on=ease(0,8,f)*ease(0,5,p.chug),tall=lookOf(p).tall
-  c.save();c.translate(.62,-tall*.8);c.scale(on,on);c.rotate(-1.9-.12*Math.sin(f*.62));milk(1.35);c.restore()
+  c.save();c.translate(.62,-tall*.8);c.scale(on,on);c.rotate(-1.9-.12*Math.sin(f*.62));milk(1.15,1-.85*f/chugTicks);c.restore()
   for(let j=0;j<3;j++){const g=(f*.05+j/3)%1;c.globalAlpha=on*(1-g);blob(.4+.1*j,-tall*.7+g*.8,.05,.09);c.fillStyle='#8a4a26';c.fill()}
   c.globalAlpha=1
  }
  if(p.slow&&p.ground){const k=Math.min(1,p.slow/25);c.globalAlpha=k;for(const [x,h] of [[-.42,.5],[-.12,.32],[.2,.55],[.48,.36]]){c.beginPath();c.moveTo(x-.12,-1.15);c.quadraticCurveTo(x-.1,-1.15+h,x,-1.1+h);c.quadraticCurveTo(x+.1,-1.15+h,x+.12,-1.15);c.closePath();c.lineWidth=.06;c.strokeStyle=ink;c.stroke();c.fillStyle='#8a4a26';c.fill()}c.globalAlpha=1}
- if(!p.move)return
+ // Topped up: the next hit is a big one.
+ if(p.pumped){const k=Math.min(1,p.pumped/40)*(p.pumped<120&&p.pumped%16<8?.4:1);c.save();c.globalAlpha=k;c.translate(-.05,-lookOf(p).tall-.62-.06*Math.sin(t*5));c.rotate(.16*Math.sin(t*5));milk(.62);c.restore();c.globalAlpha=1}
+ if(!p.move||p.lift)return
+ // The jug, up behind his head until it goes.
+ if(p.move==='throw'&&p.id==='owen'&&p.t<13){const wound=p.charge/54;c.save();c.translate(-1.12-.1*wound,-lookOf(p).tall*.86+.03*Math.sin(t*70)*wound);c.rotate(-.5-.25*wound);milk(1.2+.12*wound);c.restore()}
+ if(p.move==='up'&&kit(p).geyser){
+  if(p.t>2&&p.t<23){const on=ease(2,5,p.t)*(1-ease(18,23,p.t));c.globalAlpha=1;const under=Math.max(ground,...floors.filter(([x,r,y])=>Math.abs(p.x-x)<=r&&p.y>=y-.3).map(f=>f[2]));if(p.y-under>.5)jet(.85,Math.max(.95,Math.min(3.3,p.y-under)),t,on);c.save();c.translate(0,.42);c.rotate(Math.PI+.08*Math.sin(t*30));milk(1.15,1-.6*p.t/20);c.restore()}
+  return
+ }
  // The bottle he squirts from.
  if(p.move==='throw'&&p.id==='nathan'&&p.t>3&&p.t<27){c.save();c.translate(1.02,-1.72);c.rotate(1.35);c.lineJoin='round';c.beginPath();c.roundRect(-.16,-.1,.32,.56,.08);c.lineWidth=.1;c.strokeStyle=ink;c.stroke();c.fillStyle='#e8281e';c.fill();c.fillStyle='#fff3dc';c.fillRect(-.16,.1,.32,.2);c.beginPath();c.moveTo(-.09,-.12);c.lineTo(.09,-.12);c.lineTo(.03,-.36);c.lineTo(-.03,-.36);c.closePath();c.lineWidth=.08;c.stroke();c.fillStyle='#3fae5a';c.fill();c.restore()}
  const arc=(arcs[p.id]??samArcs)[p.move]
@@ -458,13 +471,26 @@ export function croc(r:number,left:boolean){
  for(const [x,y] of [[.1,-.36],[.36,-.36],[.6,-.2],[.24,-.12],[.5,-.02]]){blob(x*r,y*r,r*.075);c.fillStyle=ink;c.fill()}
  c.beginPath();c.moveTo(-r*.2,-r*.2);c.quadraticCurveTo(-r*.6,-r*.02,-r*1.02,-r*.06);c.lineCap='round';c.lineWidth=r*.3;c.strokeStyle=ink;c.stroke();c.lineWidth=r*.15;c.strokeStyle=light;c.stroke()
 }
-// A carton with a cow on it, drawn about its own middle.
-export function milk(k=1){
- c.save();c.scale(k,k);c.lineJoin='round'
- c.beginPath();c.moveTo(-.24,.36);c.lineTo(-.24,-.16);c.lineTo(-.13,-.36);c.lineTo(.13,-.36);c.lineTo(.24,-.16);c.lineTo(.24,.36);c.closePath();c.lineWidth=.13;c.strokeStyle=ink;c.stroke();c.fillStyle='#8a4a26';c.fill()
- c.fillStyle='#6a3418';c.fillRect(.1,-.16,.14,.52);c.fillStyle='#fff3dc';c.fillRect(-.24,-.1,.48,.2);c.fillStyle='#fff';c.beginPath();c.rect(-.14,-.47,.28,.12);c.lineWidth=.07;c.stroke();c.fill()
- for(const [x,y,r] of [[-.13,0,.055],[.02,-.03,.045],[.13,.03,.05]]){blob(x,y,r);c.fillStyle='#3a1c10';c.fill()}
- c.strokeStyle='#d8935a';c.lineWidth=.035;c.beginPath();c.moveTo(-.18,-.14);c.lineTo(.18,-.14);c.stroke();c.restore()
+// Tank's jug: clear plastic with a handle, so you can see the chocolate milk in it. Drawn about its own middle, about one unit tall.
+export function milk(k=1,full=1){
+ c.save();c.scale(k,k);c.lineJoin='round';c.lineCap='round'
+ const jug=()=>{c.beginPath();c.moveTo(-.33,.44);c.quadraticCurveTo(-.38,.5,-.3,.5);c.lineTo(.3,.5);c.quadraticCurveTo(.38,.5,.36,.42);c.lineTo(.36,-.02);c.quadraticCurveTo(.35,-.28,.13,-.36);c.lineTo(.13,-.44);c.lineTo(-.13,-.44);c.lineTo(-.13,-.36);c.quadraticCurveTo(-.36,-.28,-.36,-.02);c.closePath()}
+ jug();c.lineWidth=.14;c.strokeStyle=ink;c.stroke();c.fillStyle='#f3e3d3';c.fill()
+ c.save();jug();c.clip();c.fillStyle='#7a4122';c.fillRect(-.5,.5-.78*full,1,.8);c.fillStyle='#5b2d15';c.fillRect(.2,-.4,.2,1);c.fillStyle='#a8683c';c.fillRect(-.5,.5-.78*full,1,.05)
+ // The label: cow print and one word.
+ c.fillStyle='#fffaf0';c.fillRect(-.5,.03,1,.32);c.fillStyle='#2b1a14';for(const [x,y,a,b] of [[-.3,.07,.1,.05],[.28,.32,.11,.05],[.02,.03,.08,.03],[-.12,.36,.09,.03]])  {c.beginPath();c.ellipse(x,y,a,b,.3,0,tau);c.fill()}
+ c.restore()
+ c.font='900 .235px "Arial Black",Arial,sans-serif';c.textAlign='center';c.fillStyle='#6a3418';c.fillText('CHOC',0,.275,.62)
+ // Handle, cut out of the top corner.
+ c.beginPath();c.moveTo(.13,-.2);c.quadraticCurveTo(.27,-.17,.26,-.02);c.lineTo(.13,-.02);c.closePath();c.lineWidth=.085;c.strokeStyle=ink;c.stroke();c.fillStyle='#cfe3f2';c.fill()
+ c.globalAlpha*=.75;c.beginPath();c.moveTo(-.26,-.12);c.lineTo(-.27,0);c.lineWidth=.06;c.strokeStyle='#fff';c.stroke();c.globalAlpha/=.75
+ c.beginPath();c.roundRect(-.17,-.58,.34,.17,.05);c.lineWidth=.1;c.strokeStyle=ink;c.stroke();c.fillStyle='#ffd23c';c.fill();c.restore()
+}
+// The stream he rides, from the neck of an upturned jug down to y.
+function jet(from:number,to:number,t:number,on:number){
+ const n=10,edge=(k:number,side:number,i:number)=>side*(.17+.34*(i/n)**1.5)*k+.05*Math.sin(t*40+i*1.7+side)
+ for(const [k,col] of [[1.32,ink],[1,'#7a4122'],[.62,'#a8683c'],[.26,'#e0b48c']] as [number,string][]){c.beginPath();for(let i=0;i<=n;i++)c.lineTo(edge(k*on,-1,i),mix(from,to,i/n));for(let i=n;i>=0;i--)c.lineTo(edge(k*on,1,i),mix(from,to,i/n));c.closePath();c.fillStyle=col;c.fill()}
+ for(let j=0;j<7;j++){const f=(j/7+t*3)%1,s=j%2?1:-1;blob(s*(.3+f*.5),to-.1-Math.sin(f*Math.PI)*.45,.1*(1-f*.5));c.fillStyle=ink;c.fill();blob(s*(.3+f*.5),to-.1-Math.sin(f*Math.PI)*.45,.065*(1-f*.5));c.fillStyle='#c98a5c';c.fill()}
 }
 function lines3(way:number,cols:[string,string]){c.globalAlpha=.55;for(const [y,l] of [[-.16,1],[.02,1.4],[.18,.8]]){c.beginPath();c.moveTo(-way*.3,y);c.lineTo(-way*(.3+l),y+.03);c.lineTo(-way*.3,y+.07);c.fillStyle=y>0?cols[0]:cols[1];c.fill()}c.globalAlpha=1}
 // Whatever is in the air. Drawn about its own middle, y down.
@@ -482,8 +508,8 @@ function shotArt(b:Ball,t:number){
  }else if(b.kind==='sauce'){
   c.rotate(-Math.atan2(b.vy,b.vx));blob(0,0,.34,.17);c.lineWidth=.1;c.strokeStyle=ink;c.stroke();c.fillStyle='#e8281e';c.fill();blob(-.34,.02,.15,.09);c.fillStyle='#ff5a32';c.fill();blob(.08,-.05,.12,.045);c.fillStyle='#ffc0a0';c.fill()
  }else if(b.kind==='milk'){
-  lines3(way,['#c98d5a','#fff']);c.rotate(b.spin*.42*way);milk(1.25)
-  c.beginPath();c.moveTo(-.1,-.55);c.quadraticCurveTo(-.4,-.95,-.62,-.72);c.quadraticCurveTo(-.36,-.72,.02,-.5);c.closePath();c.lineWidth=.07;c.strokeStyle=ink;c.stroke();c.fillStyle='#9a5a34';c.fill()
+  lines3(way,['#c98d5a','#fff']);c.rotate(b.spin*.3*way);milk(1.3+.3*((b.power??1)-1))
+  c.beginPath();c.moveTo(-.14,-.74);c.quadraticCurveTo(-.5,-1.12,-.78,-.86);c.quadraticCurveTo(-.45,-.86,.02,-.7);c.closePath();c.lineWidth=.08;c.strokeStyle=ink;c.stroke();c.fillStyle='#9a5a34';c.fill()
  }else if(b.kind==='ring'){
   lines3(way,['#ffd9c2','#fff']);const w=.62,h=.3+.07*Math.sin(b.spin)
   blob(0,0,w,h);c.lineWidth=.4;c.strokeStyle=ink;c.stroke();c.lineWidth=.25;c.strokeStyle='#ff5a3c';c.stroke();for(let j=0;j<4;j++){c.beginPath();c.ellipse(0,0,w,h,0,b.spin+j*tau/4,b.spin+j*tau/4+.55);c.lineCap='butt';c.lineWidth=.25;c.strokeStyle='#fff';c.stroke()}

@@ -1,4 +1,5 @@
-import {movesOf,type MoveId} from './moves.ts'
+import type {MoveId} from './moves.ts'
+import {kit} from './characters.ts'
 import type {Fighter} from './game.ts'
 
 export const mix=(a:number,b:number,k:number)=>a+(b-a)*k
@@ -41,6 +42,8 @@ const ip:Clips={
  dash:{pivot:.4,smearY:.5,keys:[[0,8,-.1,1,.95,-.1,0,0,0],[5,1,-.2,1.1,.84,-.2,0,-.2,0],[7,12,.02,1.14,.95,0,.2,.1,0],[11,13,-.05,1.08,1.02,0,.1,.1,.04],[15,12,.03,1.14,.95,0,.2,.1,0],[19,13,-.05,1.08,1.02,0,.1,.1,.04],[24,1,-.1,1.06,.92,-.1,0,0,0],[36,0,0,1,1,0,0,0,0]]},
  up:{pivot:1.2,keys:[[0,1,0,1.2,.7,0,0,0,0],[3,15,.1,.74,1.36,0,0,0,.1],[9,15,-.08,.84,1.18,0,0,0,.05],[16,15,0,1,1,0,0,0,0],[22,3,0,1,1,0,0,0,0],[28,3,0,1,1,0,0,0,0]]},
 }
+// Keyed by character id. A new fighter needs one clip per move.
+const clips:Record<string,Clips>={sam,ip}
 function play(clip:Clip,t:number):Pose{
  const k=clip.keys
  let i=0
@@ -69,7 +72,7 @@ export function poseFor(p:Fighter,clock=0):Pose{
   return {...base,f:1,pivot:.95,rot:turn*ease(0,.85,u)*Math.sign(p.dodgeX)*p.dir,sx:.94,sy:.94}
  }
  if(p.move){
-  const m=movesOf(p.ip)[p.move],pose=play((p.ip?ip:sam)[p.move],p.t)
+  const m=kit(p).moves[p.move],pose=play((clips[p.id]??sam)[p.move],p.t)
   if(p.charge&&p.t===m.charge){
    // Tremble harder as the charge builds.
    const c=p.charge/54
@@ -89,7 +92,7 @@ export function poseFor(p:Fighter,clock=0):Pose{
   // Two hops per stride, with a lean that grows as the run builds.
   return {...base,f:4+Math.floor(phase)%4,rot:.07*p.run,bend:.08*p.run,dy:.07*Math.abs(s(phase*Math.PI/2)),sy:1+.035*s(phase*Math.PI),sx:1-.025*s(phase*Math.PI)}
  }
- const breath=s(clock*(p.ip?4.6:3.4))
+ const breath=s(clock*(kit(p).stride*1.3))
  return {...base,sy:1+.013*breath,sx:1-.007*breath,bend:.012*s(clock*1.7)}
 }
 export const frameFor=(p:Fighter)=>poseFor(p).f

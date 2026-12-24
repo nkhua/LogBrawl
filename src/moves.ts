@@ -35,4 +35,3 @@ export const ip:Set={
  dash:{name:'Freestyle',len:36,hits:[{from:7,to:22,x:.5,y:.95,w:1.15,h:.7,dmg:11,base:9.5,grow:8.5,angle:45}]},
  up:{name:'Dolphin leap',len:28,air:true,hits:[{from:3,to:13,x:0,y:2,w:.95,h:1,dmg:9,base:9,grow:6.5,angle:80,radial:true}]},
 }
-export const movesOf=(isIp:boolean)=>isIp?ip:sam

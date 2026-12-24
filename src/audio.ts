@@ -1,4 +1,5 @@
 import type {Event,Match} from './game'
+import {wet,eats} from './characters'
 // All sound is synthesised, so there are no audio files to load.
 let ctx:AudioContext|undefined,out:GainNode,noise:AudioBuffer
 let muted=false
@@ -48,7 +49,7 @@ export const ui=(kind:'move'|'ok'|'deny')=>{
 export const beep=(last:boolean)=>last?(tone(880,890,.5,.34,'sawtooth'),tone(1320,1330,.5,.2,'triangle'),hiss(4000,900,.4,.2)):tone(440,445,.16,.3,'triangle')
 export function play(events:Event[],match:Match){
  for(const e of events){
-  const ip=match.players[e.who].ip,k=Math.min(1,(e.power??8)/26)
+  const p=match.players[e.who],k=Math.min(1,(e.power??8)/26)
   switch(e.kind){
    case 'swing':{
     const heavy=e.move==='heavy'||e.move==='dash'||e.move==='dair'
@@ -69,7 +70,7 @@ export function play(events:Event[],match:Match){
    case 'dodge':hiss(700,3200,.2,.26,2);break
    case 'grab':tone(300,190,.09,.24,'square');break
    case 'bounce':tone(150,45,.22,.55);break
-   case 'rise':ip?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
+   case 'rise':wet(p)?splash(.6):tone(300,1050,.25,.2,'sawtooth');break
    case 'slam':splash(.9);tone(120,38,.3,.6);break
    case 'splash':splash(.9);break
    case 'inhale':hiss(260,2400,1.35,.6,1.6);hiss(900,4200,1.3,.2,3);tone(90,210,1.3,.16,'sawtooth');break
@@ -85,7 +86,7 @@ export function play(events:Event[],match:Match){
     hiss(300,5200,.7,.42,1.2);[262,330,392,523].forEach((n,i)=>tone(n,n*1.01,.3,.2,'sawtooth',i*.06));tone(70,48,.75,.6)
     break
    case 'ultgo':
-    if(ip)for(let i=0;i<9;i++)hiss(1900,700,.05,.42,1.5,'bandpass',i*.095)
+    if(eats(p))for(let i=0;i<9;i++)hiss(1900,700,.05,.42,1.5,'bandpass',i*.155)
     else [659,784,988].forEach((n,i)=>tone(n,n*1.03,.2,.13,'triangle',.05+i*.1))
     break
    case 'burst':splash(1.2);tone(85,28,.8,.9);[196,294,392,587].forEach(n=>tone(n,n*1.5,.7,.13,'sawtooth'));break

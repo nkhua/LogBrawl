@@ -1,9 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Match,samUlt,ipUlt,blast,outroTicks} from './src/game.ts'
+import {Match as Bout,samUlt,ipUlt,ultPace,outroTicks,matchTicks} from './src/game.ts'
+import {roster} from './src/characters.ts'
+import {stages} from './src/stages.ts'
+import {looks} from './src/looks.ts'
 import {sam,ip as ipMoves} from './src/moves.ts'
 import {frameFor,poseFor} from './src/motion.ts'
 
+// Sam against IP on Timber Falls, with IP as Player 1 when asked.
+class Match extends Bout{constructor(ip=false,seed=1){super({fighters:ip?['ip','sam']:['sam','ip'],seed})}}
+const ticks=steps=>Math.ceil(steps/ultPace-1e-6)
 function step(m,n=1,a={},b={}){for(let i=0;i<n;i++)m.tick([{x:0,...a},{x:0,...b}])}
 // Two fighters toe to toe, or placed anywhere.
 function duel(ip=false,gap=1.3){const m=new Match(ip),[p,q]=m.players;p.x=-gap/2;q.x=gap/2;return [m,p,q]}
@@ -108,14 +114,14 @@ test('a held direction pauses at the edge and at respawn',()=>{
 })
 test('the ultimate pauses the match and IP gets 1200 playable ticks',()=>{
  const m=new Match(true),p=m.players[0];p.meter=100;m.players[1].x=6.5;p.x=-6
- step(m,1,{ult:true});step(m,ipUlt,{x:1})
+ step(m,1,{ult:true});step(m,ticks(ipUlt),{x:1})
  assert.equal(m.time,18000);assert.equal(p.buff,1200);assert.equal(p.meter,0)
  step(m,1199);assert.equal(p.buff,1);step(m);assert.equal(p.buff,0)
 })
 test('the crowd tramples before Sam launches, then he keeps no meter',()=>{
  const m=new Match(),[p,q]=m.players;p.meter=100
- step(m,1,{ult:true});step(m,100);assert.equal(q.damage,0)
- step(m,samUlt-101);assert.equal(q.damage,18)
+ step(m,1,{ult:true});step(m,ticks(100));assert.equal(q.damage,0)
+ step(m,ticks(samUlt)-ticks(100)-1);assert.equal(q.damage,18)
  step(m);assert.equal(q.damage,34);assert.ok(q.vx>8);assert.equal(m.time,18000);assert.equal(p.meter,0)
 })
 test('an empty or wasted ultimate reports back instead of doing nothing',()=>{
@@ -123,7 +129,7 @@ test('an empty or wasted ultimate reports back instead of doing nothing',()=>{
  assert.ok(m.events.some(e=>e.kind==='deny'));assert.equal(m.ultimate,0)
 })
 test('three KOs end the match after an outro',()=>{
- const m=new Match();for(let i=0;i<3;i++){m.players[0].y=blast.bottom-1;m.freeze=0;step(m)}
+ const m=new Match();for(let i=0;i<3;i++){m.players[0].y=m.stage.blast.bottom-1;m.freeze=0;step(m)}
  assert.equal(m.winner,1);step(m,outroTicks);assert.equal(m.outro,outroTicks)
 })
 test('timeout uses stocks then damage',()=>{
@@ -194,4 +200,36 @@ test('eating someone over the water does not drown both',()=>{
  const m=new Match(true),[p,q]=m.players;p.buff=1000;airborne(p,8,1);airborne(q,9.5,1)
  step(m,1,{ult:true});for(let i=0;i<30&&!q.eaten;i++){q.y=p.y;q.vy=0;step(m)}
  assert.ok(q.eaten);while(q.eaten)step(m);assert.equal(p.stocks,3);assert.equal(q.stocks,3)
+})
+test('any two fighters can meet on any map, mirrors included, and finish a match',()=>{
+ for(const stage of stages)for(const a of roster)for(const b of roster){
+  const m=new Bout({fighters:[a.id,b.id],stage:stage.id,seed:9})
+  while(m.winner<0)m.tick([m.cpu(1,0),m.cpu(1,1)])
+  assert.ok(m.time<matchTicks);assert.equal(m.players[0].id,a.id)
+ }
+})
+test('CPUs stay on every map when left alone',()=>{
+ for(const stage of stages){let falls=0
+  for(let s=1;s<=15;s++){const m=new Bout({stage:stage.id,seed:s});for(let i=0;i<1200;i++)m.tick([{x:0},m.cpu(1,1)]);falls+=m.players[1].falls}
+  assert.ok(falls<=1,stage.id+' '+falls)
+ }
+})
+test('ledges and platforms work on every map',()=>{
+ for(const stage of stages){
+  const m=new Bout({stage:stage.id}),p=m.players[0]
+  airborne(p,m.edge+.2,-.4,-1);step(m);assert.ok(p.hang,stage.id);step(m,12);step(m,1,{x:-1});step(m,14);assert.ok(p.ground)
+  m.players[1].x=-m.edge+1
+  stage.floors.slice(1).forEach((f,i)=>{airborne(p,m.floors[i+1][0],f.y+1,-1);step(m,30);assert.equal(p.y,f.y,stage.id+' '+i)})
+ }
+})
+test('a drifting log carries whoever stands on it',()=>{
+ const m=new Bout({stage:'drift'}),p=m.players[0],n=m.stage.floors.findIndex(f=>f.sway)
+ airborne(p,m.floors[n][0],m.stage.floors[n].y+.5,-1);step(m,30)
+ const gap=p.x-m.floors[n][0],x=p.x;step(m,100)
+ assert.ok(p.ground);assert.ok(Math.abs(p.x-x)>1);assert.ok(Math.abs(p.x-m.floors[n][0]-gap)<.01)
+})
+test('every fighter has art and sensible data, every map is well formed',()=>{
+ for(const c of roster){const l=looks[c.id];assert.ok(l,c.id);assert.equal(l.bases.length,16);assert.equal(l.anchors.length,16);assert.deepEqual(Object.keys(c.moves).sort(),Object.keys(sam).sort())}
+ for(const s of stages){assert.equal(s.floors[0].x,0);assert.equal(s.floors[0].y,0);assert.ok(s.blast.x>s.floors[0].r+4);assert.ok(s.respawn>Math.max(...s.floors.map(f=>f.y))+1)}
+ assert.equal(new Set([...roster,...stages].map(x=>x.id)).size,roster.length+stages.length)
 })

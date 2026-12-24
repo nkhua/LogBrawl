@@ -1,4 +1,6 @@
-import {movesOf,type Hit,type MoveId} from './moves.ts'
+import type {Hit,MoveId} from './moves.ts'
+import {kit,eats} from './characters.ts'
+import {stageOf,type Stage} from './stages.ts'
 import {think,newBrain,type Level} from './ai.ts'
 
 // Taps are single-tick presses. up, down and hold are levels.
@@ -7,17 +9,15 @@ const tapKeys=['jump','hit','special','ult','dodge'] as const
 type Tap=typeof tapKeys[number]
 
 export const matchTicks=18000
-export const samUlt=160,ipUlt=128,cutIn=44
+// Ultimate timings are in animation steps. ultPace is steps per tick, so lower plays slower.
+export const samUlt=160,ipUlt=128,cutIn=44,ultPace=.6
 export const outroTicks=130
 // IP's second course: inhale time, chewing time and how long his rival stays a cookie.
-export const inhaleTicks=84,chewTicks=84,cookieTicks=420
+export const inhaleTicks=84,chewTicks=120,cookieTicks=420
 const buffer=8
-export const platforms=[[0,7,0],[-5,1.5,3.15],[5,1.5,3.15]]
-export const blast={x:13,top:12,bottom:-4.6}
-export const water=-1.25
 
-export function fighter(ip:boolean,side:number){
- return {ip,side,x:side*2.55,y:0,vx:0,vy:0,dir:-side,ground:true,jumps:2,coyote:0,hang:0,climb:0,regrab:0,
+export function fighter(id:string,side:number){
+ return {id,side,x:side*2.55,y:0,vx:0,vy:0,dir:-side,ground:true,jumps:2,coyote:0,hang:0,climb:0,regrab:0,
  stride:0,run:0,landing:0,air:0,teeter:0,stocks:3,damage:0,meter:0,buff:0,stun:0,tumble:false,guard:0,
  move:'' as MoveId|'',t:0,charge:0,connected:0,recovered:false,
  dodge:0,dodgeX:0,dodgeWait:0,airDodged:false,respawn:0,fresh:false,
@@ -29,7 +29,7 @@ export type Fighter=ReturnType<typeof fighter>
 export type Event={kind:string,x:number,y:number,who:number,power?:number,angle?:number,dir?:number,dmg?:number,lethal?:boolean,move?:string}
 const sign=Math.sign,abs=Math.abs
 const toward=(v:number,to:number,by:number)=>v<to?Math.min(to,v+by):Math.max(to,v-by)
-export const isOut=(x:number,y:number,launched:boolean)=>abs(x)>blast.x||y<blast.bottom||y>blast.top&&launched
+export type Setup={fighters?:[string,string],stage?:string,seed?:number}
 export const safe=(p:Fighter)=>!!p.eaten||!!p.guard||!!p.respawn||!!p.climb||p.dodge>5&&p.dodge<=21
 
 export class Match{
@@ -39,6 +39,7 @@ export class Match{
  outro=0
  ultimate=0
  ultLength=samUlt
+ private ultClock=0
  actor=0
  freeze=0
  critical=0
@@ -46,7 +47,31 @@ export class Match{
  events:Event[]=[]
  brains=[newBrain(),newBrain()]
  private seed:number
- constructor(ip=false,seed=1){this.players=[fighter(ip,-1),fighter(!ip,1)];this.seed=seed}
+ stage:Stage
+ // Current centre, half-width and height of every log. Drifting logs move with the match clock.
+ floors:[number,number,number][]
+ constructor({fighters=['sam','ip'],stage='falls',seed=1}:Setup={}){
+  this.players=[fighter(fighters[0],-1),fighter(fighters[1],1)]
+  this.stage=stageOf(stage);this.seed=seed;this.floors=this.layout()
+ }
+ layout(){
+  const t=(matchTicks-this.time)/60
+  return this.stage.floors.map(f=>[f.x+(f.sway?f.sway*Math.sin(t*2*Math.PI/f.period!):0),f.r,f.y] as [number,number,number])
+ }
+ // Half-length of the main log. Ledges, edge balance and the CPU all measure from it.
+ get edge(){return this.stage.floors[0].r}
+ isOut(x:number,y:number,launched:boolean){
+  const b=this.stage.blast
+  return abs(x)>b.x||y<b.bottom||y>b.top&&launched
+ }
+ // Carry anyone standing on a drifting log.
+ private carry(){
+  const next=this.layout()
+  this.floors.forEach(([x,r,y],i)=>{
+   if(next[i][0]!==x)for(const p of this.players)if(p.ground&&p.y===y&&abs(p.x-x)<=r)p.x+=next[i][0]-x
+  })
+  this.floors=next
+ }
  // Seeded so that a match replays identically from the same inputs.
  random(){
   this.seed=(this.seed*1664525+1013904223)>>>0
@@ -56,9 +81,9 @@ export class Match{
   this.events.push({kind,x:p.x,y:p.y,who:this.players.indexOf(p),dir:p.dir,...more})
  }
  launch(p:Fighter,a:Fighter,h:Pick<Hit,'dmg'|'base'|'grow'|'angle'|'radial'>,lean=0,scale=1){
-  const d=Math.round(h.dmg*scale*(a.buff?1.3:1))
+  const d=Math.round(h.dmg*scale*(a.buff?1.25:1))
   p.damage=Math.min(999,p.damage+d);a.dealt+=d
-  const k=(h.base+h.grow*p.damage/100)*(1+(scale-1)*.55)*(p.ip?.9:1)*(p.buff?.78:1)*(a.buff?1.15:1)*(p.cookie?1.1:1)
+  const k=(h.base+h.grow*p.damage/100)*(1+(scale-1)*.55)*kit(p).weight*(p.buff?.78:1)*(a.buff?1.15:1)*(p.cookie?1.1:1)
   const side=h.radial?sign(p.x-a.x)||a.dir:a.dir
   const rad=h.angle*Math.PI/180
   p.vx=side*Math.cos(rad)*k+lean*k*.09
@@ -67,7 +92,7 @@ export class Match{
   p.stun=Math.round(7+k*1.28);p.tumble=k>15
   p.dir=-side
   p.ground=false;p.move='';p.t=p.charge=p.hang=p.climb=p.dodge=p.landing=p.teeter=p.inhale=0;p.regrab=12
-  if(p.cookie&&a.ip){
+  if(p.cookie&&eats(a)){
    // Every hit on a cookie is a bite, and bites are good for you.
    p.bites=Math.min(5,p.bites+1);p.cookie=Math.max(1,p.cookie-45);a.damage=Math.max(0,a.damage-6)
    this.emit('bite',p,{y:p.y+.8})
@@ -86,8 +111,8 @@ export class Match{
   let {x,y,vx,vy}=p
   for(let i=0;i<p.stun+5;i++){
    vx*=.988;vy-=26/60;x+=vx/60;y+=vy/60
-   if(isOut(x,y,true))return true
-   if(vy<0&&platforms.some(([c,r,h])=>abs(x-c)<=r&&y<=h&&y-vy/60>=h))return false
+   if(this.isOut(x,y,true))return true
+   if(vy<0&&this.floors.some(([c,r,h])=>abs(x-c)<=r&&y<=h&&y-vy/60>=h))return false
   }
   return false
  }
@@ -105,6 +130,7 @@ export class Match{
   if(this.ultimate){this.runUltimate();return}
   if(this.freeze){this.freeze--;return}
   this.critical=0
+  this.carry()
   const order=this.time&1?[0,1]:[1,0]
   for(const i of order)if(this.tryUltimate(i,inputs[i]))return
   for(const i of order)this.move(this.players[i],inputs[i],this.players[1-i])
@@ -116,7 +142,7 @@ export class Match{
    const q=p===this.players[0]?this.players[1]:this.players[0]
    if(safe(q))continue
    const size=p.buff?1.2:1
-   movesOf(p.ip)[p.move].hits.forEach((h,n)=>{
+   kit(p).moves[p.move].hits.forEach((h,n)=>{
     if(p.t<h.from||p.t>h.to||p.connected&1<<n)return
     const dx=abs(p.x+h.x*p.dir*size-q.x),dy=abs(p.y+h.y*size-q.y-(q.hang?-.4:1.2))
     if(dx<h.w*size+.42&&dy<h.h*size+.95){p.connected|=1<<n;landed.push([q,p,h,1+p.charge/90])}
@@ -132,14 +158,15 @@ export class Match{
   }
  }
  private knockouts(){
+  const {blast,water}=this.stage
   for(const [i,p] of this.players.entries()){
    if(!p.wet&&p.y<water){p.wet=true;this.emit('splash',p)}
    if(p.y>water+.5)p.wet=false
-   if(p.eaten||!isOut(p.x,p.y,p.stun>0))continue
+   if(p.eaten||!this.isOut(p.x,p.y,p.stun>0))continue
    const q=this.players[1-i],stocks=p.stocks-1
    this.emit('ko',p,{x:Math.max(-blast.x,Math.min(blast.x,p.x)),y:Math.max(blast.bottom,Math.min(blast.top,p.y))})
    q.kos++;this.freeze=12
-   Object.assign(p,fighter(p.ip,p.side),{stocks,x:p.side*1.9,y:5.4,ground:false,respawn:170,meter:p.meter,
+   Object.assign(p,fighter(p.id,p.side),{stocks,x:p.side*1.9,y:this.stage.respawn,ground:false,respawn:170,meter:p.meter,
     falls:p.falls+1,kos:p.kos,dealt:p.dealt})
    if(!stocks)this.winner=1-i
   }
@@ -151,17 +178,20 @@ export class Match{
   // While the cookie power lasts, the same button inhales instead.
   if(k.ult&&(p.buff?p.ate||p.inhaleWait:p.meter<100))this.emit('deny',p)
   if(!p.buf.ult||p.meter<100||p.stun||p.hang||p.climb||p.buff||p.move||p.dodge||p.respawn||p.cookie||p.eaten)return false
-  if(!p.ip&&(q.respawn||q.guard)){if(k.ult)this.emit('deny',p);return false}
+  if(!eats(p)&&(q.respawn||q.guard)){if(k.ult)this.emit('deny',p);return false}
   p.buf.ult=0;p.dir=sign(q.x-p.x)||p.dir;p.meter=0;p.vx=0
-  this.actor=i;this.ultimate=this.ultLength=p.ip?ipUlt:samUlt
+  this.actor=i;this.ultimate=this.ultLength=eats(p)?ipUlt:samUlt;this.ultClock=0
   this.emit('ult',p)
   return true
  }
  private runUltimate(){
   const a=this.players[this.actor],q=this.players[1-this.actor]
-  const t=this.ultLength- --this.ultimate
+  const step=(ticks:number)=>Math.floor(ticks*ultPace+1e-6),t=step(++this.ultClock)
+  this.ultimate=Math.max(0,this.ultLength-this.ultClock*ultPace)
+  if(this.ultimate<1e-6)this.ultimate=0
+  if(t===step(this.ultClock-1))return
   if(t===cutIn)this.emit('ultgo',a)
-  if(a.ip){
+  if(eats(a)){
    if(t===96){
     this.emit('burst',a)
     a.buff=1200;a.ate=false;a.inhaleWait=0
@@ -195,9 +225,9 @@ export class Match{
   // Floats while his mouth is full, so eating someone over the water isn't a double KO.
   p.belly--;p.vx=toward(p.vx,k.x*2.4,.5);p.x+=p.vx/60
   p.vy=Math.max(-1.2,p.vy-26/60);const old=p.y;p.y+=p.vy/60;p.ground=false
-  for(const [x,r,y] of platforms)if(abs(p.x-x)<=r&&old>=y&&p.y<=y){p.y=y;p.vy=0;p.ground=true;p.jumps=2;p.recovered=false}
+  for(const [x,r,y] of this.floors)if(abs(p.x-x)<=r&&old>=y&&p.y<=y){p.y=y;p.vy=0;p.ground=true;p.jumps=2;p.recovered=false}
   q.x=p.x;q.y=p.y+.4;q.eaten=p.belly
-  if(p.belly===58||p.belly===38||p.belly===18){
+  if(p.belly===90||p.belly===58||p.belly===26){
    q.damage=Math.min(999,q.damage+3);p.dealt+=3;this.emit('chew',p,{dmg:3})
   }
   if(p.belly)return
@@ -234,7 +264,7 @@ export class Match{
  }
  private advance(p:Fighter,k:Input){
   if(!p.move)return
-  const m=movesOf(p.ip)[p.move]
+  const m=kit(p).moves[p.move]
   // Holding attack on a heavy winds it up for more damage.
   if(m.charge===p.t&&k.hold&&p.charge<54){
    p.charge++
@@ -243,7 +273,7 @@ export class Match{
   }
   p.t++
   if(p.move==='up'&&p.t===3){p.vy=14.4;p.ground=false;this.emit('rise',p)}
-  if(p.move==='dair'&&p.t===(p.ip?10:9))p.vy=Math.min(p.vy,-13)
+  if(p.move==='dair'&&p.t===kit(p).spike)p.vy=Math.min(p.vy,-13)
   if(p.move==='heavy'&&p.t===m.hits[0].from-1)this.emit('release',p,{power:p.charge})
   if(m.next&&p.buf.hit&&p.t>=m.cancel!){
    // Any direction still continues the string while the button is mashed.
@@ -271,7 +301,7 @@ export class Match{
   if(p.cookie)this.wobble(p,k,q)
   if(p.climb){
    const f=1-(--p.climb)/12,side=sign(p.x)
-   p.y=-1.6+1.6*Math.min(1,f*1.5);p.x=side*(7.34-.7*Math.max(0,f*2-1))
+   p.y=-1.6+1.6*Math.min(1,f*1.5);p.x=side*(this.edge+.34-.7*Math.max(0,f*2-1))
    if(!p.climb){p.y=0;p.ground=true;p.jumps=2;p.guard=6}
    return
   }
@@ -293,7 +323,7 @@ export class Match{
   }else if(p.dodge){
    p.dodge--
    p.vx=p.dodgeX*(p.dodge>6?9.5:3)
-   if(p.ground&&abs(p.x+p.vx/60)>6.7&&p.y===0)p.vx=0
+   if(p.ground&&abs(p.x+p.vx/60)>this.edge-.3&&p.y===0)p.vx=0
    if(!p.dodge)p.dodgeWait=16
   }else if(p.inhale){
    p.inhale--;p.vx=toward(p.vx,k.x*1.6,.8);if(!p.ground)p.vy=Math.max(p.vy,-2)
@@ -307,7 +337,7 @@ export class Match{
   p.x+=p.vx/60;p.vy-=(fast?46:26)/60
   if(p.dodge&&!wasGround)p.vy*=.9
   p.y+=p.vy/60;p.ground=false
-  for(const [x,r,y] of platforms){
+  for(const [x,r,y] of this.floors){
    if(abs(p.x-x)<=r&&old>=y&&p.y<=y&&!(y&&k.down&&!p.move&&!p.stun)){this.land(p,y,wasGround);break}
   }
   if(p.ground)p.coyote=6
@@ -320,17 +350,17 @@ export class Match{
   p.run=Math.max(0,Math.min(1,p.run+(running?.24:-.23)))
   if(running){
    const before=Math.floor(p.stride/Math.PI)
-   p.stride+=abs(p.vx)/60*(p.ip?3.45:2.8)
+   p.stride+=abs(p.vx)/60*kit(p).stride
    if(Math.floor(p.stride/Math.PI)!==before)this.emit('step',p)
   }
-  if(!p.stun&&!p.dodge&&!p.regrab&&!k.down&&p.vy<0&&p.y<-.1&&p.y>-2.6&&abs(abs(p.x)-7.1)<.85&&(!p.move||p.move==='up')){
-   p.hang=1;p.vx=p.vy=0;p.move='';p.t=0;p.y=-1.6;p.dir=-sign(p.x);p.x=-p.dir*7.34;p.guard=36
+  if(!p.stun&&!p.dodge&&!p.regrab&&!k.down&&p.vy<0&&p.y<-.1&&p.y>-2.6&&abs(abs(p.x)-this.edge-.1)<.85&&(!p.move||p.move==='up')){
+   p.hang=1;p.vx=p.vy=0;p.move='';p.t=0;p.y=-1.6;p.dir=-sign(p.x);p.x=-p.dir*(this.edge+.34);p.guard=36
    p.jumps=2;p.airDodged=false;this.emit('grab',p)
   }
  }
  private act(p:Fighter,k:Input,q:Fighter){
   p.dir=sign(k.x)||(p.ground?sign(q.x-p.x):0)||p.dir
-  if(p.buf.ult&&p.ip&&p.buff&&!p.ate&&!p.inhaleWait){
+  if(p.buf.ult&&eats(p)&&p.buff&&!p.ate&&!p.inhaleWait){
    p.buf.ult=0;p.inhale=inhaleTicks;p.guard=0;p.dir=sign(q.x-p.x)||p.dir;this.emit('inhale',p);return
   }
   if(p.buf.dodge&&!p.dodgeWait&&(p.ground||!p.airDodged)){
@@ -341,17 +371,17 @@ export class Match{
   if(p.buf.jump&&p.jumps){
    const ground=p.ground||!!p.coyote
    p.buf.jump=0;p.jumps--;p.vy=p.cookie?11.5:13.4;p.ground=false;p.coyote=0;p.teeter=0
-   if(k.x)p.vx=k.x*(p.ip?5.4:6.2)
+   if(k.x)p.vx=k.x*kit(p).speed
    this.emit(ground?'jump':'double',p)
   }
   if(!p.cookie)this.choose(p,k,q)
   if(!p.move&&k.down&&p.ground&&p.y>0){p.y-=.12;p.ground=false;p.coyote=0;p.jumps=1}
  }
  private steer(p:Fighter,k:Input){
-  const top=(p.cookie?4.2:p.ip?5.4:6.2)*(p.buff?1.4:1)
+  const top=(p.cookie?4.2:kit(p).speed)*(p.buff?1.4:1)
   if(p.move==='dash'){
    if(p.t<6)p.vx*=.8
-   else if(p.t<=22)p.vx=p.dir*(p.ip?11:9.6)
+   else if(p.t<=22)p.vx=p.dir*kit(p).dash
    else p.vx*=.86
    return
   }
@@ -359,12 +389,12 @@ export class Match{
    if(p.move){
     // Attacks step into the target rather than sliding there.
     p.vx*=.8
-    const h=movesOf(p.ip)[p.move].hits[0]
+    const h=kit(p).moves[p.move].hits[0]
     if(p.t===h.from-1)p.vx=p.dir*(p.move==='heavy'?6.5:p.move==='low'?2:3.4)
    }else{
     p.vx=toward(p.vx,k.x*top,k.x?1.05:1.3)
     // Catch your balance for a moment before running off the main log.
-    if(k.x&&p.y===0&&abs(p.x)>6.75&&sign(p.x)===sign(k.x)&&p.teeter<16){p.teeter++;p.vx=0;p.x=sign(p.x)*6.8}
+    if(k.x&&p.y===0&&abs(p.x)>this.edge-.25&&sign(p.x)===sign(k.x)&&p.teeter<16){p.teeter++;p.vx=0;p.x=sign(p.x)*(this.edge-.2)}
     else if(!k.x||sign(p.x)!==sign(k.x))p.teeter=0
    }
    return
@@ -386,9 +416,9 @@ export class Match{
   p.landing=speed<-14?12:9
   this.emit('land',p,{power:-speed})
   if(p.move==='dair'){
-   if(p.t>=10&&p.ip)this.emit('slam',p)
+   if(p.t>=10&&kit(p).slam)this.emit('slam',p)
    p.t=Math.max(p.t,27)
-  }else if(p.move&&movesOf(p.ip)[p.move].air){p.move='';p.t=0}
+  }else if(p.move&&kit(p).moves[p.move].air){p.move='';p.t=0}
  }
  cpu(level:Level=1,i=1):Input{return think(this,i,level)}
 }

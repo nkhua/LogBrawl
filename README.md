@@ -12,7 +12,13 @@ If Windows asks which app should open the `.cmd` file, choose **Windows Command 
 
 ## Play
 
-Choose Sam or IP for Player 1, then select **VS CPU** (Easy, Normal or Hard) or **2 Players**. Arrow keys and Enter, or a gamepad, work in every menu.
+Pick **Versus CPU** or **2 Players**, choose your fighters, then choose a map. Mirror matches are allowed. The keyboard, mouse and gamepad all work in every menu. In the menus Player 1 uses A / D, F to pick and G to go back; Player 2 uses the arrows, J and K. Press R on the fighter screen to change the CPU level.
+
+| Map | Layout |
+|---|---|
+| Timber Falls | Two side logs |
+| Moonlit Stack | Shorter main log with three perches |
+| Sunset Drift | One log that drifts from side to side and carries you |
 
 | Action | Player 1 | Player 2 | Standard gamepad |
 |---|---|---|---|
@@ -43,6 +49,21 @@ The yellow meter fills from dealing and taking damage. Sam's Heartbreaker sends 
 
 Once during those 20 seconds, IP can press Ultimate again to inhale. If he catches his rival he chews them up and spits out a cookie. The cookie is still playable: it can roll and hop but not attack, for up to 7 seconds. Each hit IP lands takes a bite and heals him 6%. Mashing buttons breaks out sooner, and the burst knocks IP away if he is close. To avoid being eaten, run from the edge of his reach, dodge, or hold the ledge. A miss leaves his one meal unused but needs a short breather.
 
+## Adding a map
+
+Add one entry to `src/stages.ts`. It appears on the map screen with its own thumbnail. Set the logs (`floors`), the KO box (`blast`), the background file and the colours. Keep the first log at `x: 0, y: 0`: its ends become the ledges. Give any other log `sway` and `period` to make it drift. A new background is a 16:9 `.webp` in `public`.
+
+## Adding a fighter
+
+1. Draw a 1254 x 1254 sheet of 16 poses in the order listed at the top of `src/looks.ts`, and save it as `public/<id>-frames.webp` with a transparent background. Add a victory pose to the ultimate sheet, a cut-in and a results poster.
+2. Add the crops, portrait boxes and colours to `src/looks.ts`.
+3. Add a move set to `src/moves.ts` and an entry to `roster` in `src/characters.ts`. The fighter then appears on the select screen.
+4. Add one animation clip per move to `clips` in `src/motion.ts` and trails to `arcs` in `src/effects.ts`. Until you do, the fighter borrows Sam's.
+
+`ult` must be `crowd` or `cookie` for now. A new kind of ultimate needs code in `runUltimate` in `src/game.ts` and in the view.
+
+`npm test` checks that every fighter has art and that every pairing finishes a match on every map.
+
 ## Development
 
 This project uses Node.js and npm. From the project folder:
@@ -55,14 +76,18 @@ This project uses Node.js and npm. From the project folder:
 
 | File | Holds |
 |---|---|
+| `src/characters.ts` | The roster: speed, weight, style and ultimate. |
+| `src/stages.ts` | The maps. |
+| `src/looks.ts` | Art crops, portraits and colours for each fighter. |
+| `src/menu.ts` | Main menu, fighter select and map select. |
 | `src/moves.ts` | Damage, timing, hitboxes and launch for every attack. Balance here first. |
-| `src/game.ts` | The 60-tick simulation. Same seed and inputs always give the same match. |
+| `src/game.ts` | The 60-tick simulation. Same seed and inputs always give the same match. `ultPace` sets how fast ultimates play. |
 | `src/ai.ts` | CPU opponents. The `skill` table sets the three levels. |
 | `src/motion.ts` | Keyframes that bend, stretch and spin each illustrated pose. |
 | `src/view.ts` | Three.js stage, sprites, camera, water and ultimates. |
 | `src/effects.ts` | Swing trails, impacts, dust, KO blasts and cut-ins. |
 | `src/audio.ts` | Synthesised sound effects. |
-| `src/main.ts` | Input, menus and HUD. |
+| `src/main.ts` | Input, match loop, pause and HUD. |
 
 Full-size source art is in `art`. The game loads the compressed copies in `public`.
 

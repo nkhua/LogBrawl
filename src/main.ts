@@ -1,30 +1,31 @@
-import {Match,cutIn,matchTicks,outroTicks,type Input} from './game'
+import {Match,cutIn,matchTicks,outroTicks,type Input,type Setup} from './game'
+import {kit} from './characters'
+import {stages} from './stages'
+import {headStyle,lookOf} from './looks'
+import {createMenu,type Act} from './menu'
 import type {Level} from './ai'
-import {draw,project,react,resetView} from './view'
+import {draw,project,react,resetView,thumbnail,artReady} from './view'
 import {burstEffects,stepEffects,resetEffects} from './effects'
 import {play,ui,beep,wake,toggleMute,isMuted} from './audio'
 
 const el=(id:string)=>document.getElementById(id)!
-const home=el('home'),arena=el('arena'),modal=el('modal')
-const nameOf=(ip:boolean)=>ip?'IP':'Sam'
-const levels=['Easy','Normal','Hard']
-let ip=false,solo=true,level:Level=1,match=new Match(),running=false,count=0,clock=0,started=false,openedAt=0
+const arena=el('arena'),modal=el('modal')
+let solo=true,level:Level=1,setup:Setup={},match=new Match(),running=false,count=0,clock=0,started=false,openedAt=0
 const held=new Set<string>(),taps=new Set<string>()
+const nameOf=(p:{id:string})=>kit(p).name
 
 // ---- Menus
-function pick(value:boolean){
- ip=value
- for(const id of ['sam','ip']){
-  const first=ip===(id==='ip')
-  el(id).classList.toggle('active',first)
-  el(id).querySelector('small')!.textContent=first?'★ Player 1':'Pick as P1'
- }
-}
-function setLevel(value:number){level=(value%3) as Level;el('level').textContent='CPU: '+levels[level]}
-pick(false);setLevel(1)
-el('sam').onclick=()=>{pick(false);ui('ok')}
-el('ip').onclick=()=>{pick(true);ui('ok')}
-el('level').onclick=()=>{setLevel(level+1);ui('move')}
+let shown:Match|null=null
+// An empty map to look at behind the map select screen.
+const empty=(stage:string)=>{const m=new Match({stage});for(const p of m.players)p.stocks=0;return m}
+let stills:Promise<Record<string,string>>|undefined
+const menu=createMenu({
+ start(c){solo=c.solo;level=c.level as Level;setup={fighters:c.fighters,stage:c.stage};start()},
+ preview(id){shown=id?empty(id):null;arena.hidden=!shown;arena.classList.toggle('preview',!!shown);if(shown){resetView();resetEffects()}},
+ controls:()=>panel('Controls',controls,'help'),
+ sound(){toggleMute();showMute();return isMuted()},
+ thumbs:()=>stills??=artReady.then(()=>Object.fromEntries(stages.map(s=>[s.id,thumbnail(empty(s.id))]))),
+})
 const controls=`<table><tr><th>Action</th><th>P1</th><th>P2</th><th>Pad</th></tr>
 <tr><td>Move, jump ×2, drop</td><td>A D, W, S</td><td>← →, ↑, ↓</td><td>Stick, A</td></tr>
 <tr><td>Attack</td><td>F</td><td>J</td><td>X</td></tr>
@@ -37,65 +38,56 @@ const controls=`<table><tr><th>Action</th><th>P1</th><th>P2</th><th>Pad</th></tr
 <p>Damage makes you fly further. Knock your rival out three times. M mutes.</p>`
 type Mode='pause'|'help'|'end'
 function panel(title:string,info:string,mode:Mode){
- running=false;modal.hidden=false;modal.className=mode;openedAt=performance.now()
+ running=false;modal.hidden=false;modal.className=mode;modal.style.backgroundImage='';openedAt=performance.now()
  modal.querySelector('h1')!.textContent=title;el('info').innerHTML=info
  el('resume').hidden=mode==='end';el('resume').textContent=mode==='help'?'Got it':'Resume'
- el('again').hidden=el('back').hidden=mode==='help'
+ el('again').hidden=el('change').hidden=el('back').hidden=mode==='help'
  el(mode==='end'?'again':'resume').focus()
 }
 function pause(){if(running)panel('Paused',controls,'pause')}
 function resume(){
- modal.hidden=true;running=home.hidden;taps.clear()
+ modal.hidden=true;running=!menu.screen;taps.clear()
  ;(document.activeElement as HTMLElement|null)?.blur()
- if(!running)el('solo').focus()
+ if(menu.screen==='home')el('controls').focus()
 }
-function goHome(){modal.hidden=arena.hidden=true;home.hidden=false;running=false;el('solo').focus()}
-function start(cpu:boolean){
- solo=cpu;match=new Match(ip,(Math.random()*1e9)|0);count=145;clock=0;arena.hidden=false;home.hidden=true
- resetView();resetEffects()
+function leave(){modal.hidden=true;running=false}
+function start(){
+ match=new Match({...setup,seed:(Math.random()*1e9)|0});count=145;clock=0;shown=null
+ arena.hidden=false;arena.classList.remove('preview');resetView();resetEffects()
  el('tags').innerHTML='<div class="tag">P1</div><div class="tag">'+(solo?'CPU':'P2')+'</div>'
- el('hud').innerHTML=match.players.map(p=>'<div class="plate '+nameOf(p.ip).toLowerCase()+'"><u></u><b></b>'+nameOf(p.ip)+'<small></small><i><em></em></i><span hidden></span></div>').join('')
+ el('hud').innerHTML=match.players.map(p=>'<div class="plate"><u style="'+headStyle(p.id)+'"></u><u class="ouch" style="'+headStyle(p.id,true)+'"></u><b></b>'+nameOf(p)+'<small></small><i><em></em></i><span hidden></span></div>').join('')
  el('hint').innerHTML=started?'':'<b>P1</b> Move <kbd>A</kbd><kbd>D</kbd> Jump <kbd>W</kbd> Attack <kbd>F</kbd> Dash <kbd>G</kbd> Dodge <kbd>R</kbd> Ult <kbd>H</kbd>'
  started=true;held.clear()
  resume();ui('ok');advance(1)
 }
 el('pause').onclick=pause
 el('mute').onclick=()=>{toggleMute();showMute();el('mute').blur()}
-const showMute=()=>{el('mute').textContent='♪';el('mute').classList.toggle('off',isMuted())}
+const showMute=()=>{menu.label(isMuted());el('mute').textContent='♪';el('mute').classList.toggle('off',isMuted())}
 showMute()
 el('resume').onclick=()=>{ui('ok');resume()}
-el('back').onclick=()=>{ui('ok');goHome()}
-el('controls').onclick=()=>{ui('ok');panel('Controls',controls,'help')}
-el('solo').onclick=()=>start(true)
-el('local').onclick=()=>start(false)
-el('again').onclick=()=>start(solo)
+el('back').onclick=()=>{ui('ok');leave();menu.home()}
+el('change').onclick=()=>{ui('ok');leave();menu.fighters()}
+el('again').onclick=start
 
-// Keyboard and gamepad share one menu cursor.
-function cursor(by:number){
- const box=modal.hidden?el('actions'):el('choices')
- const all=[...box.querySelectorAll<HTMLButtonElement>('button')].filter(b=>!b.hidden)
- const now=all.indexOf(document.activeElement as HTMLButtonElement)
- all[now<0?0:(now+by+all.length)%all.length].focus();ui('move')
-}
+// Keyboard and gamepad speak the same few menu actions.
+const menuKeys:Record<string,[Act,number]>={KeyA:['left',0],KeyD:['right',0],KeyW:['up',0],KeyS:['down',0],KeyF:['ok',0],KeyG:['back',0],KeyR:['alt',0],
+ ArrowLeft:['left',1],ArrowRight:['right',1],ArrowUp:['up',1],ArrowDown:['down',1],KeyJ:['ok',1],KeyK:['back',1],KeyI:['alt',1]}
 // Someone still mashing when a panel opens shouldn't pick an option by accident.
-const settled=()=>modal.hidden||performance.now()-openedAt>450
+const settled=()=>performance.now()-openedAt>450
+function panelAct(act:Act){
+ const all=[...el('choices').querySelectorAll<HTMLButtonElement>('button')].filter(b=>!b.hidden),now=all.indexOf(document.activeElement as HTMLButtonElement)
+ if(act==='ok'){if(settled())(all[now]??all[0]).click()}
+ else if(act==='back'){if(modal.className!=='end'&&!modal.classList.contains('end'))resume()}
+ else if(act!=='alt'){all[now<0?0:(now+(act==='left'||act==='up'?-1:1)+all.length)%all.length].focus();ui('move')}
+}
 function menuKey(e:KeyboardEvent){
  const c=e.code
- if(c==='ArrowUp'||c==='KeyW')cursor(-1)
- else if(c==='ArrowDown'||c==='KeyS')cursor(1)
- else if(c==='ArrowLeft'||c==='KeyA'||c==='ArrowRight'||c==='KeyD'){
-  const right=c==='ArrowRight'||c==='KeyD'
-  if(!modal.hidden)cursor(right?1:-1)
-  else if(document.activeElement===el('level')){setLevel(level+(right?1:2));ui('move')}
-  else{pick(right);ui('move')}
- }else if(c==='Enter'||c==='Space'){
-  e.preventDefault()
-  if(!settled())return
-  const b=document.activeElement
-  if(b instanceof HTMLButtonElement&&b!==el('pause')&&b!==el('mute'))b.click();else cursor(0)
-  return
- }else return
+ if(c==='Enter'||c==='Space'){e.preventDefault();if(modal.hidden)menu.act('ok',menu.nextUnlocked());else panelAct('ok');return}
+ if(c==='Backspace'){menu.act('back',0);return}
+ const hit=menuKeys[c];if(!hit)return
  e.preventDefault()
+ // Attack keys are being mashed when a match ends, so panels only listen to Enter and Space.
+ if(modal.hidden)menu.act(...hit);else if(hit[0]!=='ok'&&hit[0]!=='back')panelAct(hit[0])
 }
 const moveKeys=['KeyA','KeyD','KeyS','KeyW','KeyF','ArrowLeft','ArrowRight','ArrowDown','ArrowUp','KeyJ']
 window.onkeydown=e=>{
@@ -106,7 +98,8 @@ window.onkeydown=e=>{
  if(e.code==='KeyM'){toggleMute();showMute();return}
  if(e.code==='Escape'){
   if(running)pause()
-  else if(!modal.hidden&&modal.className!=='end')resume()
+  else if(!modal.hidden){if(!modal.classList.contains('end'))resume()}
+  else menu.act('back',0)
   return
  }
  held.add(e.code)
@@ -140,20 +133,18 @@ function read(i:number):Input{
 function padMenu(){
  pads().slice(0,2).forEach((pad,i)=>{
   const on=buttonsOf(pad),hit=(j:number)=>on.has(j)&&!last[i].has(j)
-  if(hit(12))cursor(-1);if(hit(13))cursor(1)
-  if(hit(14)||hit(15)){if(modal.hidden){pick(hit(15));ui('move')}else cursor(hit(15)?1:-1)}
-  if((hit(9)||hit(1))&&!modal.hidden&&modal.className!=='end')resume()
-  else if((hit(0)||hit(9))&&settled()){const b=document.activeElement;if(b instanceof HTMLButtonElement)b.click();else cursor(0)}
+  const act:Act|''=hit(14)?'left':hit(15)?'right':hit(12)?'up':hit(13)?'down':hit(0)?'ok':hit(9)?modal.hidden?'ok':'back':hit(1)?'back':hit(3)?'alt':''
   last[i]=on
+  if(act){wake();if(modal.hidden)menu.act(act,i);else panelAct(act)}
  })
 }
 
 // ---- Match loop
 function finish(){
  const w=match.players[match.winner],row=(label:string,get:(p:typeof match.players[0])=>string|number)=>'<tr><td>'+get(match.players[0])+'</td><th>'+label+'</th><td>'+get(match.players[1])+'</td></tr>'
- panel(w?nameOf(w.ip)+' wins!':'Draw','<table class="stats"><tr><td>'+nameOf(match.players[0].ip)+'</td><th></th><td>'+nameOf(match.players[1].ip)+'</td></tr>'
+ panel(w?nameOf(w)+' wins!':'Draw','<table class="stats"><tr><td>'+nameOf(match.players[0])+'</td><th></th><td>'+nameOf(match.players[1])+'</td></tr>'
   +row('Stocks left',p=>p.stocks)+row('KOs',p=>p.kos)+row('Damage dealt',p=>p.dealt+'%')+'</table>','end')
- modal.classList.add(w?w.ip?'won-ip':'won-sam':'drawn')
+ modal.style.backgroundImage=w?'url(./'+lookOf(w).poster+'.webp)':''
 }
 function tick(){
  clock+=1/60
@@ -190,7 +181,7 @@ function advance(ticks:number){
 const heat=(d:number)=>{const stops=[[255,255,255],[255,226,64],[255,140,26],[255,62,48],[226,18,60]],f=Math.min(3.999,d/45),i=Math.floor(f);return 'rgb('+stops[i].map((v,n)=>Math.round(v+(stops[i+1][n]-v)*(f-i))).join()+')'}
 function set(node:Element,text:string){if(node.textContent!==text)node.textContent=text}
 function hud(){
- arena.dataset.ultimate=match.ultimate?nameOf(match.players[match.actor].ip):''
+ arena.dataset.ultimate=match.ultimate?nameOf(match.players[match.actor]):''
  arena.classList.toggle('cinema',!!match.ultimate&&match.ultLength-match.ultimate<cutIn||!!match.critical||match.winner>=0)
  arena.classList.toggle('ulting',!!match.ultimate)
  const t=Math.ceil(match.time/60)
@@ -212,7 +203,7 @@ function hud(){
   set(label,text);label.hidden=!text
   const tag=el('tags').children[i] as HTMLElement
   tag.hidden=!!p.eaten||!!match.ultimate||!!match.critical||match.winner>=0||!p.stocks
-  const [left,top]=project(p.x,p.y+(p.cookie?2.35:p.hang?1.95:(p.ip?2.75:3.1)*(p.buff?1.2:1)))
+  const [left,top]=project(p.x,p.y+(p.cookie?2.35:p.hang?1.95:(lookOf(p).tall+.27)*(p.buff?1.2:1)))
   const out=left<3||left>97||top<6||top>100
   tag.classList.toggle('out',out)
   tag.style.left=Math.max(4,Math.min(96,left))+'%';tag.style.top=Math.max(9,Math.min(80,top))+'%'
@@ -225,8 +216,11 @@ function frame(now:number){
  dt+=Math.min(100,now-prev)*slow;prev=now
  let ticks=0
  while(dt>=1000/60){ticks++;dt-=1000/60}
- if(running){if(ticks)advance(ticks)}else padMenu()
+ if(running){if(ticks)advance(ticks)}
+ else{
+  padMenu()
+  if(shown&&ticks&&modal.hidden){for(let i=0;i<ticks;i++){clock+=1/60;shown.time--;shown.floors=shown.layout()}draw(shown,clock,true)}
+ }
  requestAnimationFrame(frame)
 }
-el('solo').focus()
 requestAnimationFrame(frame)

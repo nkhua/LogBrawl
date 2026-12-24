@@ -6,10 +6,18 @@
 <div id="hud"></div><div id="hint"></div>
 <div id="count" aria-live="polite"></div>
 </section>
-<section id="home" aria-label="Log Brawl">
-<button class="pick" id="sam">SAM<small></small></button>
-<button class="pick" id="ip">IP<small></small></button>
-<div id="actions"><button class="gold" id="solo">VS CPU</button><button class="help" id="level"></button><button id="local">2 PLAYERS</button><button class="help" id="controls">Controls</button></div>
+<section id="home" aria-label="Main menu">
+<div id="actions"><button class="gold" id="solo">Versus CPU</button><button id="local">2 Players</button><button class="help" id="controls">Controls</button><button class="help" id="sound"></button></div>
 </section>
-<section id="modal" hidden><article><h1></h1><div id="info"></div><div id="choices"><button class="gold" id="resume"></button><button id="again">Rematch</button><button id="back">Main menu</button></div></article></section>
+<section id="fighters" class="select" aria-label="Fighter select" hidden>
+<div class="side" id="side0"><canvas width="420" height="520"></canvas><div><em></em><h2></h2><p></p><dl></dl></div><strong>Ready!</strong></div><div class="side" id="side1"><canvas width="420" height="520"></canvas><div><em></em><h2></h2><p></p><dl></dl></div><strong>Ready!</strong></div>
+<header><button class="back help">Back</button><h1 id="ask"></h1><button class="help" id="level"></button></header>
+<div id="roster"></div><footer id="keys"></footer>
+</section>
+<section id="stages" class="select" aria-label="Map select" hidden>
+<header><button class="back help">Back</button><h1>Choose a map</h1></header>
+<div id="mapcard"><h2 id="mapname"></h2><p id="mapinfo"></p></div>
+<div id="maps"></div><footer><kbd>A</kbd><kbd>D</kbd> move <kbd>F</kbd> fight <kbd>G</kbd> back</footer>
+</section>
+<section id="modal" hidden><article><h1></h1><div id="info"></div><div id="choices"><button class="gold" id="resume"></button><button id="again">Rematch</button><button id="change">Change fighters</button><button id="back">Main menu</button></div></article></section>
 </main><script type="module" src="/src/main.ts"></script></body></html>
